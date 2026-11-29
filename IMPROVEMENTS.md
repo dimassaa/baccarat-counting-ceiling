@@ -1,0 +1,92 @@
+# Deferred improvements
+
+Every deferred minor is recorded here, with why it was deferred and what it
+would change. None is silently dropped.
+
+## Schema and artifact deviations
+
+1. **Extra quantile-interval columns.** `ceiling_cells.csv` has `p99_lo` and
+   `p99_hi`; `ceiling_curve.csv` has `Q_p99_lo` and `Q_p99_hi`. The
+   specification's column list omits them, but H1 and fig2 require a 95%
+   interval on `Q(0.99)` and no listed column carries it. Added at the end to
+   preserve the listed order. *Cost if wrong:* the schema test and any strict
+   column consumer must be updated.
+2. **Extra ECDF summary.** `betting_terminal_ecdf.csv` carries the
+   terminal-bankroll ECDF that fig5 needs. `betting_sim.csv` has only the mean
+   and 5/95% points, from which an ECDF cannot be reconstructed. *Cost if
+   wrong:* one extra committed summary file.
+3. **`coverage` semantics.** The `coverage` column is the number of evaluated
+   compositions (`M` for a sample, the census count for an exact cell), not the
+   support-coverage fraction. The fraction `M / support(n)` is in the curve
+   label. *Cost if wrong:* a reader can misread coverage; the label is the
+   authoritative statement.
+4. **Smoke 1-deck `n = 26` and `n = 39` cells.** The specification's smoke list
+   names `n = 13` and `n = 46`; the smoke also runs 3,000-composition
+   subsamples at `n = 26` and `n = 39` so the smoke curve has all four depths.
+   *Cost if wrong:* two extra small cells; no claim depends on them.
+
+## Statistical and modelling notes
+
+5. **H2 interval is a bisection bracket.** `p_star_lo/hi` is the final
+   deterministic bracket from the 0.01-penetration bisection, not the bootstrap
+   distribution of §5.2. The H2 decision uses the point estimate and existence,
+   so the interval is descriptive. *Cost if wrong:* one interval interpretation.
+6. **Smoke seed-split `M`.** Robustness check 1 in smoke mode reruns each cell
+   with `M = 1,000`, not the cell's smoke `M`, so it can disagree on `Q(0.99)`
+   (the committed smoke shows one such cell at 2 decks/25%). The full run uses
+   the cell `M`. This is a smoke-scale artifact, not a campaign result.
+   *Cost if wrong:* the smoke robustness table is noisier than the campaign's.
+7. **Figure 2 is a quantile curve, not a full CCDF.** `ceiling_curve.csv` has
+   four quantiles per cell, so fig2 plots `Q(q)` at 0.50/0.90/0.99/0.999 with
+   the 99% band. The full one-deck CCDF is fig3. *Cost if wrong:* fig2 is
+   coarser than a full CCDF for `d ≥ 2`.
+8. **Initial bankroll in the betting illustration.** 1000 units is a
+   presentation parameter not fixed by the specification. `H_ruin` and the
+   terminal ECDF depend on it; the mean-EV proposition does not. *Cost if
+   wrong:* the illustration's ruin rate would change; the proposition is
+   unaffected.
+9. **Oracle arm speed.** The scalar DP is about 18 ms per hand, not the 0.8 ms
+   the specification's budget assumes. The 100k-hand arm is parallelised over
+   its ten independent blocks; the full campaign is estimated under the 15-min
+   cap but with less headroom than the specification's 2.5×. *Cost if wrong:*
+   the campaign could exceed 15 min on a slower machine.
+
+## Throughput
+
+10. **Batch kernel at 1.08 ms/composition.** The measured throughput is about
+    1.35× the specification's 0.80 ms budget (M = 2,000, one process). The
+    full campaign arithmetic still fits (roughly 650–800 s wall on 12 cores),
+    but the headroom is smaller. The scalar DP and the fixed-order contraction
+    are the likely places to optimise. *Cost if wrong:* the campaign could miss
+    the 15-min cap.
+
+## Test and tooling hooks
+
+11. **`--fast` and `--out` CLI flags.** `--out` redirects the artifact root;
+    `--fast` shrinks the smoke to three cells and 500-composition samples. Both
+    exist only for the byte-identical rerun test and local reruns; `make smoke`
+    and `make full` do not use them. *Cost if wrong:* one hidden test hook to
+    maintain.
+12. **Rerun test uses the fast smoke.** `test_artifacts_byte_identical_on_rerun`
+    runs `--smoke --fast` twice, not the full smoke twice, to keep the suite
+    bounded. The artifact chain and code paths are the same; the samples are
+    smaller. *Cost if wrong:* the test would not catch a sample-size-dependent
+    nondeterminism, though the worker-count test covers the chunking path.
+13. **CI duration.** The suite is roughly 3.5 minutes locally, dominated by the
+    two fast-smoke runs and the headline sensitivity; the specification's
+    expected CI duration is about 90 s. `make smoke` itself is about 2 minutes locally
+    against a 180 s CI timeout, so a slow runner is the main CI risk. *Cost if
+    wrong:* a slow CI runner could time out the smoke step.
+14. **Node is a test-time dependency for the explorer budget.** The JS budget
+    test skips if `node` is absent; GitHub's `ubuntu-latest` has it. The Python
+    package itself does not depend on Node. *Cost if wrong:* the budget test is
+    skipped in an environment without Node.
+
+## Spec corrections
+
+15. **Six-deck tie spot check.** The specification's §9.3 row labels the
+    eight-deck tie value `-0.143596287787236` as "6-deck". The basics page
+    prints `-0.144382` for six decks and `-0.143596` for eight; the gate uses
+    the six-deck value and the 15-digit rows already cover eight. Reported to
+    the controller. *Cost if wrong:* none to the method; the 6-deck spot check
+    would test the wrong number.
