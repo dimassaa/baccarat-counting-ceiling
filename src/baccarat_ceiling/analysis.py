@@ -774,7 +774,9 @@ def run(
     # The report reads the manifest's config digest and seed, so write a
     # provisional manifest first; the final one then also hashes the report and
     # the explorer. Only generated_utc/cell_timings differ between reruns.
-    manifest_command = command or " ".join(sys.argv)
+    manifest_command = command or (
+        f"python -m baccarat_ceiling.cli {'--smoke' if smoke else '--full'}"
+    )
     write_manifest(config, out_dir, reports_dir, timings, chunk_count, manifest_command)
     reportmod.build(out_dir, reports_dir)
     explorer_js.build_explorer(out_dir, reports_dir)

@@ -144,5 +144,5 @@ agree/disagree verdict; a disagreement is a result, not a failure.
 The committed smoke is at `artifacts/smoke/`; it is **not** the campaign. It
 runs the full validation gate, one exact census cell, subsampled cells, all
 figures, the report, the explorer, the betting illustration at reduced scale,
-and all four robustness checks at reduced `M`. Local timing: 123.3 s on one
+and all four robustness checks at reduced `M`. Local timing: about two minutes on one
 worker in the committed run. The campaign's numbers replace every `{{...}}` above.
