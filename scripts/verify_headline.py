@@ -113,11 +113,17 @@ def check_crossing(curve_path: Path, crossing_path: Path) -> list[str]:
     for row in crossing:
         if row["q"] != "0.99" or row["exists"] not in ("true", "True", "1"):
             continue
+        p_star = _float(row["p_star"])
+        if row["method"] == "bisection":
+            lo, hi = _float(row["p_star_lo"]), _float(row["p_star_hi"])
+            if not (0.0 <= lo <= p_star + 1e-12 and p_star <= hi + 1e-12 <= 1.0):
+                errors.append(f"deck {row['deck']}: bisection bracket does not contain p*")
+            continue
         points = sorted(by_deck.get((row["deck"], "0.99"), []))
         expected = next((p for p, q in points if q > 0), None)
         if expected is None:
             errors.append(f"deck {row['deck']}: crossing exists but no positive grid Q99")
-        elif abs(expected - _float(row["p_star"])) > 1e-12:
+        elif abs(expected - p_star) > 1e-12:
             errors.append(
                 f"deck {row['deck']}: crossing {row['p_star']} != grid {expected}"
             )

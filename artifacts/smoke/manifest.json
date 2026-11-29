@@ -1,0 +1,183 @@
+{
+  "artifacts": {
+    "artifacts/smoke/expected/headline.json": "9d57cdee2676600eea0c0fe731c7e313db1dba8c0b73434ce0313e97462fe7b1",
+    "artifacts/smoke/figures/fig1_validation.png": "c712f15e98796fdb16d5c4023869af99d5d95c665b52682de49694ef596f0532",
+    "artifacts/smoke/figures/fig2_ceiling_curve.png": "b484c80a0bca041d3acc96676e514507658be4781cb220106bd9ba66f0e60a38",
+    "artifacts/smoke/figures/fig3_edge_distribution.png": "2f93543546ba987139a8bf573eb633653ab9283d3f789a927c225979d6fdbaed",
+    "artifacts/smoke/figures/fig4_crossing.png": "f3226dd60da0acdb773e3f3b1189c42c7c70fb923b49fb679aa07164484d7a18",
+    "artifacts/smoke/figures/fig5_betting.png": "d9e2dab5678938335dd1fcc1fe6bafafd6105238d2ae5786b28534da3e61502b",
+    "artifacts/smoke/figures/fig6_kelly.png": "51b7d68994140b4aff071aa2ef4c2b41115009ce76ec9729c96e749ecce53e37",
+    "artifacts/smoke/figures/fig7_count_vs_oracle.png": "4fdbcc669aca484ad0a94018325adcdef3596e4b71c11accab8c79c473245805",
+    "artifacts/smoke/reports/explorer.html": "3a481c1bb5db86236ba9050ed4fe75044fd4937df0307c691129d0decfe9fd58",
+    "artifacts/smoke/reports/index.html": "45d58ab2cea89daf43d1474b16c0c995bd73d60ee4221b5d2cc8bcbcae47fb36",
+    "artifacts/smoke/summaries/betting_sim.csv": "fb95b0892f50c25c8aa6dbf6ec0962d3dc287c26bfec7108835f59d3520e18e4",
+    "artifacts/smoke/summaries/betting_terminal_ecdf.csv": "52131487a4198a8e30b1a0f5baafa43eb0433e197cf439bc8cad5050f6d79bcb",
+    "artifacts/smoke/summaries/ceiling_cells.csv": "de09c5e457a28790123072065e83d03cdeb5be2f2d3a8dbdaca89d75114e7003",
+    "artifacts/smoke/summaries/ceiling_curve.csv": "dafac436ff82d2ad83993187c6d10c78fcc12c2d031e2a96af333251c76c81c1",
+    "artifacts/smoke/summaries/count_comparison.csv": "3f5c8e60efe96fbc9f6f04397e20e72ea8bd2d823e472934b748ee2ac1516cb7",
+    "artifacts/smoke/summaries/crossing.csv": "86c909fbfa59ed47c5cd15acd12cf832cb245e6b59a00f79f2e403ebcd5f060e",
+    "artifacts/smoke/summaries/extremes.json": "75d55db6603e354de6928abca05e9331695472f641b05b623274444bb6103188",
+    "artifacts/smoke/summaries/full_shoe_ev.csv": "e902a79f6e44e6f81fd93333db0f403644bdf4f1ab487c21a8eca514af406da8",
+    "artifacts/smoke/summaries/kelly.csv": "d029ae5036fb72ae50f02c71e13a3057f0dd3dcc989c4620964399ee9e6f61bc",
+    "artifacts/smoke/summaries/quantiles_1deck.csv": "30ddf65553b2f850e787aa7c5c8bb5707a399dfa5be2f8ec114b61da28174525",
+    "artifacts/smoke/summaries/robustness.csv": "10338eb70ad2c1aa4b3fe6708279a236ce4057336077c40e5d6c111d72b18b56",
+    "artifacts/smoke/summaries/tie_cells.csv": "3fd4e486fae307a24649b2f19354790a64bb79b42e6e6279d5bc8aa1122155b0",
+    "artifacts/smoke/summaries/validation_gate.csv": "ccc2b5c405962f4aa4a1f34ac4dda40679205eeb793d9b90998f8b4b7819cfc8"
+  },
+  "cell_timings": {
+    "d1_p0": 0.20128589300020394,
+    "d1_p0.25": 24.07956778100015,
+    "d1_p0.5": 3.6226962870000534,
+    "d1_p0.75": 3.6327650019998146,
+    "d1_p0.9": 4.000520958000379,
+    "d2_p0.25": 2.405109562999769,
+    "d2_p0.5": 2.4194754840000314,
+    "d2_p0.75": 2.3812970939998195,
+    "d2_p0.9": 2.4068653590002214,
+    "d4_p0.9": 2.4269529590001184,
+    "d6_p0.9": 2.4026600790002703,
+    "d8_p0.25": 2.4124711899999056,
+    "d8_p0.5": 2.4042887250002423,
+    "d8_p0.75": 2.3970573619999413,
+    "d8_p0.9": 2.4107729800002744
+  },
+  "chunk_count": 52,
+  "commands": [
+    "/home/dimass/opencode/29/repos/baccarat-counting-ceiling/src/baccarat_ceiling/cli.py --smoke"
+  ],
+  "config": {
+    "M": 2000,
+    "betting_blocks": 10,
+    "betting_hands": 10000,
+    "bisection_M": 20000,
+    "bisection_steps": 7,
+    "bootstrap_B": 200,
+    "cell_specs": [
+      [
+        1,
+        0.0,
+        "census",
+        null
+      ],
+      [
+        1,
+        0.25,
+        "mc",
+        20000
+      ],
+      [
+        1,
+        0.5,
+        "mc",
+        3000
+      ],
+      [
+        1,
+        0.75,
+        "mc",
+        3000
+      ],
+      [
+        1,
+        0.9,
+        "census",
+        null
+      ],
+      [
+        2,
+        0.25,
+        "mc",
+        2000
+      ],
+      [
+        2,
+        0.5,
+        "mc",
+        2000
+      ],
+      [
+        2,
+        0.75,
+        "mc",
+        2000
+      ],
+      [
+        2,
+        0.9,
+        "mc",
+        2000
+      ],
+      [
+        4,
+        0.9,
+        "mc",
+        2000
+      ],
+      [
+        6,
+        0.9,
+        "mc",
+        2000
+      ],
+      [
+        8,
+        0.25,
+        "mc",
+        2000
+      ],
+      [
+        8,
+        0.5,
+        "mc",
+        2000
+      ],
+      [
+        8,
+        0.75,
+        "mc",
+        2000
+      ],
+      [
+        8,
+        0.9,
+        "mc",
+        2000
+      ]
+    ],
+    "chunk_size": 1000,
+    "decks": [
+      1,
+      2,
+      4,
+      6,
+      8
+    ],
+    "fast": false,
+    "initial_bankroll": 1000.0,
+    "master_seed": 20261129,
+    "oracle_blocks": 10,
+    "oracle_hands": 1000,
+    "package_version": "0.1.0",
+    "penetrations": [
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      0.9
+    ],
+    "schema_version": 1,
+    "sim_seed": 20261130,
+    "smoke": true
+  },
+  "config_digest": "e790bc4672172583b384206009f44f87fd676a7e5fe94ea07c47fc1a0e4cd418",
+  "full": false,
+  "generated_utc": "2026-11-29T21:36:50Z",
+  "git_commit": "d00834af427faecdd9f16ca0913dd62363b5cb20",
+  "master_seed": 20261129,
+  "numpy_version": "2.5.5",
+  "platform": "Linux-7.3.1-1-cachyos-x86_64-with-glibc2.44",
+  "prereg_sha": "69b3ab80cd09c7d7f11daaae1f58636ffc353035",
+  "python_version": "3.12.14",
+  "schema_version": 1,
+  "smoke": true
+}

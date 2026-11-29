@@ -1,0 +1,5 @@
+strategy,trials,hands,mean_ev,terminal_mean,terminal_p05,terminal_p95,H_ruin,total_staked,stake_cap_binds_at
+flat_banker,10,10000,-0.01897,981.03,949.7275,1025.2925,0,10000,nan
+martingale_banker,10,10000,-0.00670718266839,978.7,569.065,1244.7675,0,31757,437
+proportional,10,10000,-0.0121509153686,884.9911,607.747825,1252.84025,0,94650.4,nan
+oracle_half_kelly,10,1000,0.95,1003.28755479,1000,1014.50707102,0,34.605839848,nan

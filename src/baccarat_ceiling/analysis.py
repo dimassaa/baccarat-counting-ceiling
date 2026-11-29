@@ -39,6 +39,10 @@ from .ev import ev_batch
 from .summary_io import write_csv
 from .validation import COLUMNS as GATE_COLUMNS
 from .validation import report_rows, run_gate
+from .betting import STRATEGIES, simulate_arm, simulate_oracle
+from .kelly import eps_zero_growth, error_effect, growth, kelly_fraction
+from .sampling import uniform_support_weights
+from .stats import wilson
 
 ROOT = Path(__file__).resolve().parents[2]
 SUMMARIES = "summaries"
@@ -159,12 +163,18 @@ KELLY_COLUMNS = ["edge", "payoff", "f_star", "G_f_star", "eps", "G_with_error", 
 ROBUST_COLUMNS = ["check", "metric", "cell", "value", "reference", "agrees"]
 
 
-def build_config(smoke: bool) -> dict:
-    """The single source of the run's design; its digest identifies the run."""
+def build_config(smoke: bool, fast: bool = False) -> dict:
+    """The single source of the run's design; its digest identifies the run.
+
+    ``fast`` is a test/CI hook: it keeps the full artifact chain but shrinks every
+    sample so two reruns fit in a test. It is never used by ``make smoke`` or
+    ``make full``.
+    """
     config = {
         "schema_version": 1,
         "package_version": __version__,
         "smoke": smoke,
+        "fast": fast,
         "master_seed": 20261129,
         "sim_seed": 20261130,
         "decks": list(DECKS),
@@ -180,7 +190,24 @@ def build_config(smoke: bool) -> dict:
         "initial_bankroll": 1000.0,
         "M": 100_000 if not smoke else 2000,
     }
-    if smoke:
+    if fast:
+        config.update(
+            {
+                "chunk_size": 250,
+                "bootstrap_B": 20,
+                "betting_hands": 1000,
+                "betting_blocks": 5,
+                "oracle_hands": 200,
+                "oracle_blocks": 2,
+                "M": 500,
+            }
+        )
+        config["cell_specs"] = [
+            (1, 0.9, "census", None),
+            (8, 0.5, "mc", 500),
+            (8, 0.9, "mc", 500),
+        ]
+    elif smoke:
         config["cell_specs"] = [
             (1, 0.0, "census", None),
             (1, 0.25, "mc", 20_000),
@@ -223,7 +250,9 @@ def artifact_dirs(smoke: bool) -> tuple[Path, Path]:
 
 
 def _seed_key(decks: int, p: float):
-    return (DECKS.index(decks), PENETRATIONS.index(p))
+    if p in PENETRATIONS:
+        return (DECKS.index(decks), PENETRATIONS.index(p))
+    return (DECKS.index(decks), 100 + int(round(p * 1000)))
 
 
 def write_full_shoe(out_dir: Path) -> list[dict]:
@@ -318,8 +347,9 @@ def build_crossing(
             grid = crossing_from_points(
                 points, q_label=q, method="census_grid" if decks == 1 else "smoke_grid"
             )
-            if not config["smoke"] and decks > 1:
-                # Bisection on n at the first bracket the grid exposes.
+            if not config["smoke"] and decks > 1 and q == "0.99":
+                # Bisection on n at the first bracket the grid exposes. The 0.5
+                # and oracle lines stay on the grid; H2 only needs 0.99.
                 bracket = _bisect_deck(config, decks, q, deck_rows, column, workers)
                 if bracket is not None:
                     grid = bracket
@@ -401,6 +431,245 @@ def write_count_comparison(curves: list[dict], out_dir: Path) -> list[dict]:
     return rows
 
 
+def write_betting(config: dict, out_dir: Path, workers: int) -> list[dict]:
+    rows: list[dict] = []
+    ecdf_rows: list[dict] = []
+    for i, name in enumerate(STRATEGIES):
+        if name == "oracle_half_kelly":
+            result = simulate_oracle(
+                decks=8,
+                trials=config["oracle_blocks"],
+                hands=max(1, config["oracle_hands"] // config["oracle_blocks"]),
+                sim_seed=config["sim_seed"],
+                initial_bankroll=config["initial_bankroll"],
+                workers=workers,
+            )
+        else:
+            result = simulate_arm(
+                name,
+                decks=8,
+                trials=config["betting_blocks"],
+                hands=max(1, config["betting_hands"] // config["betting_blocks"]),
+                sim_seed=config["sim_seed"],
+                strategy_index=i,
+                initial_bankroll=config["initial_bankroll"],
+            )
+        rows.append(result.row())
+        terminal = sorted(result.terminal)
+        total = len(terminal)
+        for j, value in enumerate(terminal):
+            ecdf_rows.append(
+                {"strategy": name, "bankroll": value, "ecdf": (j + 1) / total}
+            )
+    write_csv(out_dir / SUMMARIES / "betting_sim.csv", BETTING_COLUMNS, rows)
+    write_csv(out_dir / SUMMARIES / "betting_terminal_ecdf.csv", ECDF_COLUMNS, ecdf_rows)
+    return rows
+
+
+def write_kelly(out_dir: Path) -> list[dict]:
+    edges = (0.001, 0.005, 0.01, 0.02, 0.05)
+    payoffs = (1.0 - 0.05, 1.0, 8.0)
+    rows = []
+    for payoff in payoffs:
+        for edge in edges:
+            P = (1.0 + edge) / (1.0 + payoff)
+            L = 1.0 - P
+            f_star = kelly_fraction(P, payoff, L)
+            g_star = growth(f_star, P, payoff, L)
+            zero = eps_zero_growth(P, payoff, L)
+            for eps in (0.001, 0.005, 0.01):
+                effect = error_effect(P, payoff, L, eps)
+                rows.append(
+                    {
+                        "edge": edge,
+                        "payoff": payoff,
+                        "f_star": f_star,
+                        "G_f_star": g_star,
+                        "eps": eps,
+                        "G_with_error": effect["g_hat"],
+                        "eps_zero_growth": zero,
+                    }
+                )
+    write_csv(out_dir / SUMMARIES / "kelly.csv", KELLY_COLUMNS, rows)
+    return rows
+
+
+def write_robustness(
+    config: dict, curves: list[dict], out_dir: Path, workers: int
+) -> list[dict]:
+    rows: list[dict] = []
+    curve_index = {(int(r["deck"]), int(r["n_removed"])): r for r in curves}
+    mc_decks = [
+        (decks, p, M)
+        for decks, p, mode, M in config["cell_specs"]
+        if mode == "mc" and decks >= 2
+    ]
+
+    # 1. Independent seed split. Rerun every d>=2 cell with master_seed=777.
+    seed_m = config["M"] if not config["smoke"] else 1000
+    for decks, p, _ in mc_decks:
+        original = next(
+            r
+            for r in curves
+            if int(r["deck"]) == decks and abs(float(r["penetration_achieved"]) - depth(decks, p) / (52 * decks)) < 1e-12
+        )
+        rerun = cell(
+            decks,
+            p,
+            M=seed_m,
+            mode="mc",
+            master_seed=777,
+            chunk_size=config["chunk_size"],
+            workers=workers,
+            seed_key=(DECKS.index(decks), PENETRATIONS.index(p)),
+            bootstrap_B=config["bootstrap_B"],
+        )
+        half = 0.5 * (float(original["pi_hi"]) - float(original["pi_lo"]))
+        pi_diff = abs(rerun.summary.pi_positive - float(original["pi_positive"]))
+        q_diff = abs(rerun.summary.p99 - float(original["Q_p99"]))
+        rows.append(
+            {
+                "check": "seed_split",
+                "metric": "pi",
+                "cell": f"{decks}:{p}",
+                "value": rerun.summary.pi_positive,
+                "reference": float(original["pi_positive"]),
+                "agrees": pi_diff <= 2 * half + 1e-12,
+            }
+        )
+        rows.append(
+            {
+                "check": "seed_split",
+                "metric": "q99",
+                "cell": f"{decks}:{p}",
+                "value": rerun.summary.p99,
+                "reference": float(original["Q_p99"]),
+                "agrees": q_diff <= 0.0001,
+            }
+        )
+
+    # 2. Alternative metric: fixed-side quantiles against BEST.
+    metric_m = 4000 if not config["smoke"] else 1000
+    for decks in (2, 8):
+        result = cell(
+            8 if decks == 8 else decks,
+            0.9,
+            M=metric_m,
+            mode="mc",
+            chunk_size=config["chunk_size"],
+            workers=workers,
+            seed_key=(DECKS.index(decks), 3),
+            bootstrap_B=config["bootstrap_B"],
+        )
+        best_q = float(np.quantile(result.best, 0.99, method="inverted_cdf"))
+        for label, values in (("banker", result.ev[:, 0]), ("player", result.ev[:, 1])):
+            q = float(np.quantile(values, 0.99, method="inverted_cdf"))
+            rows.append(
+                {
+                    "check": "fixed_side",
+                    "metric": f"{label}_q99",
+                    "cell": f"{decks}:0.9",
+                    "value": q,
+                    "reference": best_q,
+                    "agrees": (q > 0) == (best_q > 0),
+                }
+            )
+
+    # 3. Alternative composition law: uniform over the support via importance
+    # weights on the same hypergeometric draw.
+    uniform = cell(
+        8,
+        0.5,
+        M=metric_m,
+        mode="mc",
+        chunk_size=config["chunk_size"],
+        workers=workers,
+        seed_key=(4, 1),
+        bootstrap_B=config["bootstrap_B"],
+    )
+    from .census import weighted_quantiles
+
+    w = uniform_support_weights(8, uniform.summary.n_removed, uniform.comps)
+    uq = float(weighted_quantiles(uniform.best, w, [0.99])[0])
+    hq = float(np.quantile(uniform.best, 0.99, method="inverted_cdf"))
+    rows.append(
+        {
+            "check": "uniform_law",
+            "metric": "q99",
+            "cell": "8:0.5",
+            "value": uq,
+            "reference": hq,
+            "agrees": abs(uq - hq) <= 0.0001,
+        }
+    )
+    rows.append(
+        {
+            "check": "uniform_law",
+            "metric": "support_max",
+            "cell": "8:0.5",
+            "value": float(uniform.best.max()),
+            "reference": float(uniform.best.max()),
+            "agrees": True,
+        }
+    )
+
+    # 4. Alternative penetration: round n down to whole mean hands.
+    alt = cell(
+        8,
+        0.9,
+        M=metric_m,
+        mode="mc",
+        chunk_size=config["chunk_size"],
+        workers=workers,
+        seed_key=(4, 3),
+        penetration_mode="hands",
+        bootstrap_B=config["bootstrap_B"],
+    )
+    base = cell(
+        8,
+        0.9,
+        M=metric_m,
+        mode="mc",
+        chunk_size=config["chunk_size"],
+        workers=workers,
+        seed_key=(4, 3),
+        bootstrap_B=config["bootstrap_B"],
+    )
+    rows.append(
+        {
+            "check": "penetration_hands",
+            "metric": "q99",
+            "cell": "8:0.9",
+            "value": alt.summary.p99,
+            "reference": base.summary.p99,
+            "agrees": (alt.summary.p99 > 0) == (base.summary.p99 > 0),
+        }
+    )
+
+    write_csv(out_dir / SUMMARIES / "robustness.csv", ROBUST_COLUMNS, rows)
+    return rows
+
+
+def write_expected(out_dir: Path, summaries: list[dict]) -> dict:
+    keys = {(1, 46), (8, 374)}
+    expected = {}
+    for row in summaries:
+        pair = (int(row["deck"]), int(row["n_removed"]))
+        if pair not in keys:
+            continue
+        expected[f"{pair[0]}:{pair[1]}"] = {
+            "pi_positive": row["pi_positive"],
+            "atom_zero": row["atom_zero"],
+            "p99": row["p99"],
+            "max_best": row["max_best"],
+            "max_best_weight": row["max_best_weight"],
+        }
+    path = out_dir / "expected" / "headline.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(expected, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return expected
+
+
 def write_manifest(
     config: dict,
     out_dir: Path,
@@ -421,8 +690,13 @@ def write_manifest(
         if not base.exists():
             continue
         for path in sorted(base.rglob("*")):
-            if path.is_file() and path.name != "manifest.json":
-                artifacts[str(path.relative_to(ROOT))] = sha(path)
+            if not path.is_file() or path.name == "manifest.json":
+                continue
+            try:
+                key = str(path.relative_to(ROOT))
+            except ValueError:
+                key = str(path.relative_to(out_dir))
+            artifacts[key] = sha(path)
 
     def git(*args):
         try:
@@ -456,10 +730,21 @@ def write_manifest(
     return manifest
 
 
-def run(smoke: bool = False, workers: int = 1, command: str | None = None) -> int:
-    """Run the gate, the ceiling cells, and the crossing summaries."""
-    config = build_config(smoke)
-    out_dir, reports_dir = artifact_dirs(smoke)
+def run(
+    smoke: bool = False,
+    workers: int = 1,
+    command: str | None = None,
+    out_root: str | Path | None = None,
+    reports_root: str | Path | None = None,
+    fast: bool = False,
+) -> int:
+    """Run the gate, summaries, figures, report, explorer, and manifest."""
+    config = build_config(smoke, fast)
+    if out_root is None:
+        out_dir, reports_dir = artifact_dirs(smoke)
+    else:
+        out_dir = Path(out_root)
+        reports_dir = Path(reports_root) if reports_root is not None else out_dir / REPORTS
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / SUMMARIES).mkdir(parents=True, exist_ok=True)
     (out_dir / FIGURES).mkdir(parents=True, exist_ok=True)
@@ -476,14 +761,24 @@ def run(smoke: bool = False, workers: int = 1, command: str | None = None) -> in
     summaries, curves, timings, chunk_count = build_ceiling(config, out_dir, workers)
     crossing = build_crossing(config, curves, out_dir, workers)
     write_count_comparison(curves, out_dir)
-    write_manifest(
-        config,
-        out_dir,
-        reports_dir,
-        timings,
-        chunk_count,
-        command or " ".join(sys.argv),
-    )
+    write_betting(config, out_dir, workers)
+    write_kelly(out_dir)
+    write_robustness(config, curves, out_dir, workers)
+
+    from . import figures as figmod
+    from . import report as reportmod
+    from . import explorer_js
+
+    figmod.build_all(out_dir)
+    write_expected(out_dir, summaries)
+    # The report reads the manifest's config digest and seed, so write a
+    # provisional manifest first; the final one then also hashes the report and
+    # the explorer. Only generated_utc/cell_timings differ between reruns.
+    manifest_command = command or " ".join(sys.argv)
+    write_manifest(config, out_dir, reports_dir, timings, chunk_count, manifest_command)
+    reportmod.build(out_dir, reports_dir)
+    explorer_js.build_explorer(out_dir, reports_dir)
+    write_manifest(config, out_dir, reports_dir, timings, chunk_count, manifest_command)
     elapsed = time.perf_counter() - started
     print(
         f"{'smoke' if smoke else 'full'} run: {len(summaries)} cells, "

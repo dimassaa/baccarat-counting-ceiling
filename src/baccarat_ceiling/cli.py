@@ -16,12 +16,25 @@ def main(argv=None) -> int:
     group.add_argument("--report", action="store_true", help="regenerate figures and HTML")
     group.add_argument("--explorer", action="store_true", help="rebuild the explorer")
     parser.add_argument("--workers", type=int, default=0)
+    parser.add_argument("--out", default=None, help="override the artifact root (tests, reruns)")
+    parser.add_argument("--fast", action="store_true", help="tiny smoke for tests only")
     args = parser.parse_args(argv)
 
     if args.smoke:
-        return run(True, workers=args.workers or 1)
+        return run(
+            True,
+            workers=args.workers or 1,
+            out_root=args.out,
+            reports_root=None if args.out is None else os.path.join(args.out, "reports"),
+            fast=args.fast,
+        )
     if args.full:
-        return run(False, workers=args.workers or min(12, os.cpu_count() or 1))
+        return run(
+            False,
+            workers=args.workers or min(12, os.cpu_count() or 1),
+            out_root=args.out,
+            reports_root=None if args.out is None else os.path.join(args.out, "reports"),
+        )
     if args.report:
         from .report import rebuild
 
