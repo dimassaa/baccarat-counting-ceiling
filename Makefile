@@ -4,7 +4,7 @@ PYTEST = $(PY) -m pytest
 .PHONY: setup test smoke full verify report bench explorer
 
 setup:
-	uv venv --python 3.12
+	uv venv --python 3.12 --allow-existing
 	uv pip install -e ".[dev]"
 
 test:
