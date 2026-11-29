@@ -104,9 +104,30 @@ def log_weight(decks: int, n_removed: int, comp) -> float:
 
 
 def weights_at(decks: int, n_removed: int, comps) -> np.ndarray:
-    """Exact hypergeometric weights for an enumerated census."""
+    """Exact hypergeometric weights for an enumerated census.
+
+    The binomial terms are table lookups on ``lgamma`` rather than one
+    :func:`log_weight` call per composition. The census at one deck, n=26 has
+    1.87 million rows, where the per-row validation and ``caps`` construction
+    would cost more than the arithmetic.
+    """
+    cap = caps(decks)
     comps = np.asarray(comps, dtype=np.int64)
-    return np.array([math.exp(log_weight(decks, n_removed, c)) for c in comps])
+    if comps.ndim != 2 or comps.shape[1] != 10:
+        raise ValueError("comps must have shape (M, 10)")
+    if np.any(comps < 0) or np.any(comps > cap):
+        raise ValueError("composition outside the deck caps")
+    total = total_cards(decks)
+    if np.any(comps.sum(axis=1) != total - n_removed):
+        raise ValueError("composition sum does not match the depth")
+    top = max(total, int(cap.max()))
+    logfact = np.array([math.lgamma(k + 1) for k in range(top + 1)], dtype=np.float64)
+    logden = logfact[total] - logfact[n_removed] - logfact[total - n_removed]
+    lw = np.full(comps.shape[0], -logden, dtype=np.float64)
+    for v in range(10):
+        cv = comps[:, v]
+        lw += logfact[int(cap[v])] - logfact[cv] - logfact[int(cap[v]) - cv]
+    return np.exp(lw)
 
 
 def weighted_quantiles(values, weights, qs) -> np.ndarray:
