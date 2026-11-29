@@ -1,8 +1,0 @@
-LICENSE
-pyproject.toml
-src/baccarat_counting_ceiling.egg-info/PKG-INFO
-src/baccarat_counting_ceiling.egg-info/SOURCES.txt
-src/baccarat_counting_ceiling.egg-info/dependency_links.txt
-src/baccarat_counting_ceiling.egg-info/requires.txt
-src/baccarat_counting_ceiling.egg-info/top_level.txt
-tests/test_tableau.py

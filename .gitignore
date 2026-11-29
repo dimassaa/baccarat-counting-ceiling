@@ -6,3 +6,4 @@ artifacts/raw/
 artifacts/cache/
 *.npz
 .DS_Store
+*.egg-info/
