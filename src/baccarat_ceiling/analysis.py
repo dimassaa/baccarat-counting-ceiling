@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import os
+from concurrent.futures import ProcessPoolExecutor
 import platform
 import subprocess
 import sys
@@ -337,25 +338,50 @@ def build_crossing(
     for row in curves:
         by_deck.setdefault(int(row["deck"]), []).append(row)
 
+    # The four deck-count bisections are independent, so run them in parallel.
+    # Each deck's steps are sequential and use one worker inside the outer pool;
+    # that keeps the wall time at one deck's bisection instead of four.
+    brackets: dict[int, dict] = {}
+    if not config["smoke"]:
+        tasks = []
+        for decks in DECKS:
+            if decks == 1:
+                continue
+            deck_rows = sorted(
+                by_deck.get(decks, []), key=lambda r: float(r["penetration_achieved"])
+            )
+            if deck_rows:
+                tasks.append((config, decks, "0.99", deck_rows, "Q_p99"))
+        if tasks:
+            if workers > 1 and len(tasks) > 1:
+                with ProcessPoolExecutor(max_workers=min(len(tasks), workers)) as pool:
+                    results = list(pool.map(_bisect_deck_task, tasks))
+            else:
+                results = [_bisect_deck_task(task) for task in tasks]
+            for task, result in zip(tasks, results):
+                if result is not None:
+                    brackets[int(task[1])] = result
+
     rows: list[dict] = []
     for decks in DECKS:
-        deck_rows = sorted(by_deck.get(decks, []), key=lambda r: r["penetration_achieved"])
+        deck_rows = sorted(by_deck.get(decks, []), key=lambda r: float(r["penetration_achieved"]))
         if not deck_rows:
             continue
         for q, column in (("0.5", "Q_p50"), ("0.99", "Q_p99"), ("K", "K_support_max")):
-            points = [(r["penetration_achieved"], r[column], r["n_removed"]) for r in deck_rows]
-            grid = crossing_from_points(
-                points, q_label=q, method="census_grid" if decks == 1 else "smoke_grid"
-            )
-            if not config["smoke"] and decks > 1 and q == "0.99":
-                # Bisection on n at the first bracket the grid exposes. The 0.5
-                # and oracle lines stay on the grid; H2 only needs 0.99.
-                bracket = _bisect_deck(config, decks, q, deck_rows, column, workers)
-                if bracket is not None:
-                    grid = bracket
+            if q == "0.99" and decks in brackets:
+                grid = brackets[decks]
+            else:
+                points = [(r["penetration_achieved"], r[column], r["n_removed"]) for r in deck_rows]
+                method = "census_grid" if decks == 1 else ("grid" if not config["smoke"] else "smoke_grid")
+                grid = crossing_from_points(points, q_label=q, method=method)
             rows.append({"deck": decks, **grid})
     write_csv(out_dir / SUMMARIES / "crossing.csv", CROSSING_COLUMNS, rows)
     return rows
+
+
+def _bisect_deck_task(args):
+    config, decks, q, deck_rows, column = args
+    return _bisect_deck(config, decks, q, deck_rows, column, workers=1)
 
 
 def _bisect_deck(config, decks, q, deck_rows, column, workers):
