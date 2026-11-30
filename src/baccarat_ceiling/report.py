@@ -13,12 +13,12 @@ from .paths import detect_root
 
 FIGURES = [
     ("fig1_validation.png", "Validation gate", "Engine vs published full-shoe EV (left, 1:1) and 8-deck removal effects (right). Residuals are in units of 1e-7; all 30 are inside ±1."),
-    ("fig2_ceiling_curve.png", "Weighted edge by depth", "Weighted Q(0.99) with 95% intervals, and Q(0.50), against achieved penetration. 1 deck is exact at four depths; d≥2 are samples at M and carry bootstrap bands."),
-    ("fig3_edge_distribution.png", "The whole reachable distribution", "Weighted CCDF of BEST at each reported one-deck depth. The orange point is Q(0.99). This is the static fallback for the explorer."),
-    ("fig4_crossing.png", "Crossing depths", "Smallest penetration with a positive weighted quantile. The dashed oracle line uses the support maximum and is a labelled lower bound for d≥2."),
-    ("fig5_betting.png", "Betting systems: distribution, not mean", "Terminal-bankroll ECDF over simulated sessions for four arms. Mean EV is unchanged by the proposition; variance and ruin are not."),
-    ("fig6_kelly.png", "Growth collapses under estimation error", "Fraction of Kelly growth retained when the win probability is misestimated by ε, for a Banker bet (b=0.95). The loss is second order in ε."),
-    ("fig7_count_vs_oracle.png", "Oracle vs linear count", "Weighted positive fraction of the exact-composition oracle (better of B/P) against the published Banker-only linear-count frequency at 8 decks/90%. Different instruments; the ratio is descriptive."),
+    ("fig2_ceiling_curve.png", "Weighted edge by depth", "Weighted Q(0.99) with 95% intervals, and Q(0.50), against achieved penetration. 1 deck is exact at four depths; d≥2 are samples at M = 100,000 draws per cell and carry 95% bootstrap bands. Units: profit per unit staked."),
+    ("fig3_edge_distribution.png", "The whole reachable distribution", "Weighted CCDF of BEST at each reported one-deck depth (n = 286,550, 1,868,755, 286,550 and 4,915 compositions; exact). Units: profit per unit staked. The orange point is Q(0.99). This is the static fallback for the explorer."),
+    ("fig4_crossing.png", "Crossing depths", "Smallest penetration with a positive weighted Q(0.99); n is the number of cards removed at the crossing. Units: penetration fraction. The dashed oracle line uses the support maximum and is a labelled lower bound for d≥2."),
+    ("fig5_betting.png", "Betting systems: distribution, not mean", "Terminal-bankroll ECDF over simulated sessions for four arms (100 sessions for the fixed-stake arms, 10 for the exact-composition arm; 1,000,000 and 100,000 hands). Mean EV is unchanged by the proposition; variance and ruin are not."),
+    ("fig6_kelly.png", "Growth collapses under estimation error", "Fraction of Kelly growth retained when the win probability is misestimated by ε, for a Banker bet (b=0.95), on a deterministic edge-by-ε grid. The loss is second order in ε."),
+    ("fig7_count_vs_oracle.png", "Oracle vs linear count", "Weighted positive fraction of the exact-composition oracle (better of B/P) with 95% Wilson intervals, at 8 decks/90% (n = 374 removed, M = 100,000 draws), against the published Banker-only linear-count frequency. Different instruments; the ratio is descriptive."),
 ]
 
 
@@ -208,7 +208,7 @@ def build(out_dir: Path, reports_dir: Path) -> Path:
     parts.append("<h2>Tie bet</h2>")
     parts.append(
         _table(
-            ["deck", "achieved p", "n", "method", "mean", "Q(0.99)", "π(tie) [95%]", "max (weight)", "all-zero stub E", "stub weight"],
+            ["deck", "achieved p", "n", "method", "mean", "Q(0.99)", "π(tie) [95%]", "max (weight)", "max bound", "all-zero stub E", "stub weight"],
             [
                 [
                     r["deck"],
@@ -219,6 +219,7 @@ def build(out_dir: Path, reports_dir: Path) -> Path:
                     _pct(r["p99"]),
                     f"{_pct(r['pi_tie_positive'])} [{_pct(r['pi_tie_lo'])}, {_pct(r['pi_tie_hi'])}]",
                     f"{_pct(r['max_tie'])} ({float(r['max_tie_weight']):.2e})",
+                    r.get("max_tie_bound", ""),
                     _f(r["degenerate_stub_E"], 3),
                     f"{float(r['degenerate_stub_weight']):.2e}",
                 ]

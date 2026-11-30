@@ -12,9 +12,8 @@ deepest reachable state is the last hand at 88.46%; the exact census of all 4,91
 compositions gives a weighted 99th percentile of **+0.10611 per unit** and a
 positive fraction of **43.136%**. At 25% penetration the weighted 99th percentile
 is negative for every deck count, from -0.00543 to -0.00885. The raw eight-deck maximum,
-+0.02187, is an oracle bound at probability 6.558e-12. The
-main limitation is that eight-deck percentiles are sampled, and the tie's
-positive tail is not a practical strategy.
++0.02187, is an oracle bound at probability 6.558e-12. Eight-deck percentiles
+are sampled; the tie's positive tail is not practical.
 
 ## 1. Introduction
 
@@ -46,8 +45,8 @@ Shackleford's basics page and one-to-twelve-decks table [4, 5]. The same source'
 appendix gives the removal effects and the frequency with which one fixed linear
 count passes break-even in an eight-deck shoe: 0.0131% for Banker at 90%
 penetration, from a 100-million-hand sample [6]. The counting-systems page
-describes gains of a few basis points and concludes that baccarat is not
-countable for practical purposes [7].
+describes gains of a few basis points and calls them not worth the bother [7];
+the appendix concludes that baccarat is not a countable game [6].
 
 Those sources ask which count to use and what it is worth. This study asks for
 the weighted law of the exact composition edge and its decay in deck count. We
@@ -151,10 +150,10 @@ Wilson intervals on proportions. The last column is an oracle bound, exact for
 one deck and a sample-max lower bound for two to eight decks, always with the
 probability of the attaining state.
 
-At eight decks and 90% the sample maximum is +0.021869 at weight 6.558e-12, one
-state in about 1.52e11 shoes. The sample covers 3.29e-05 of the support, so the
-true maximum is at least this value and almost certainly larger; the maxima in
-Table 1 are not a ceiling for `d ≥ 2`. At 88.46%, 41.8505% of the
+At eight decks and 90% the sample maximum is +0.021869 at weight 6.558e-12.
+The sample covers 3.29e-05 of the support, so the true maximum is at least this
+value and almost certainly larger; the maxima in Table 1 are not a ceiling for
+`d ≥ 2`. At 88.46%, 41.8505% of the
 weighted mass sits exactly at zero, so the non-strict `P(BEST >= 0)` would look
 stronger than the strict positive fraction. Figure 3 shows the four exact
 one-deck distributions.
@@ -184,26 +183,31 @@ One deck gives a crossing at 0.75 on the census grid, with the bracket (0.5,
 for four, 0.8630 for six, and 0.8897 for eight [0.880409, 0.889724]. The eight-deck crossing exists at or below 90%,
 satisfying one clause of H2. The monotonicity clause fails: the two-deck
 crossing, 0.6797, is below the one-deck crossing, 0.75. The preregistered rule
-therefore does not support H2; we report the curve as descriptive with the
-inversion stated rather than smoothed away.
+therefore does not support H2; we report the curve as descriptive, with the
+inversion stated.
 
-### 5.5 The tie bet: positive tail, no practical edge
+### 5.5 The tie bet: positive tail, no edge at the decision cell
 
 At eight decks and 90% the weighted tie 99th percentile is -0.034271, and the
 weighted fraction of compositions with positive tie edge after commission is
-0.219% [0.1919%, 0.2499%]. Both clauses of the practical-edge trigger fail (the
-fraction is below 1%, the quantile negative), so the result is "no practical
-edge" at the deepest eight-deck cell. The maximum tie edge there is +0.179740 at
-probability 2.906e-11; the all-zero stub (`E_t = 8`) has probability 1.350e-24
-and is excluded from the headline.
+0.219% [0.1919%, 0.2499%]. Both clauses of the preregistered practical-edge
+trigger fail (the fraction is below 1%, the quantile negative), so "no practical
+edge" holds at that H4 decision cell, not at every penetration. The
+maximum tie edge there is +0.179740 at probability 2.906e-11, a sample maximum
+and lower bound. The all-zero stub (`E_t = 8`) has probability 1.350e-24 and is
+excluded from the headline.
 
 At one deck and 88.46% the exact quantile is +2.6, the positive fraction is
 33.443%, and the maximum is +8 at the all-zero stub with weight 3.933e-04. This
 is one hand left: an exact statement about that state, not evidence that the tie
-is beatable. At four decks and 90% the quantile and fraction are +0.059821 and
-3.143%; at six decks and 90% they are -0.003846 and 0.894%. No sentence here implies an actionable
-tie strategy. Any claimed tie edge `e` requires `|P_hat_T - P_T| < e/9`; the
-payoff is 8:1 on a roughly 9.5% event, which is why a small edge is fragile.
+is beatable. At two decks and 90.38% the quantile and fraction are +0.471429 and
+15.502%; at four decks and 89.90% they are +0.059821 and 3.143%; at six decks
+and 90.06% they are -0.003846 and 0.894%. The two- and four-deck cells are
+late-shoe states (10 and 21 cards remaining); they would pass H4's numeric
+trigger there but carry the same `e/9` fragility. No sentence here implies an
+actionable tie strategy. Any claimed tie edge `e` requires
+`|P_hat_T - P_T| < e/9`; the payoff is 8:1 on a roughly 9.5% event, which is why
+a small edge is fragile.
 
 ### 5.6 Oracle versus linear count: an object mismatch
 
@@ -214,8 +218,8 @@ fraction of exact ten-value compositions at one fixed depth for which the better
 of Banker and Player has positive edge after commission, from 100,000
 hypergeometric draws. The instruments differ: exact composition versus one
 linear count, both main bets versus Banker only, one fixed depth versus all
-hands, and 100,000 draws versus 100 million hands. The ratio is 109.9×; it
-measures how much the projection discards, not an error in the published count.
+hands, and 100,000 draws versus 100 million hands. The 109.9× ratio measures
+what the projection discards, not an error in the published count.
 
 ### 5.7 Betting systems: a proposition and an illustration
 
@@ -259,25 +263,24 @@ and the error that doubles the fraction is 0.002222.
 
 ## 6. Robustness
 
-The independent seed split (`master_seed = 777`) agrees on every proportion; 29
-of 32 quantile comparisons pass the 0.01-percentage-point criterion. The three
-failures are the 90% quantiles at two, four and six decks; the largest is four
-decks at 90%, where the split quantile is 0.009321 against 0.009705. This is a
+The independent seed split (`master_seed = 777`) agrees on all 16 proportions
+and 13 of 16 quantile comparisons (29 of 32 seed-split rows). The three quantile
+failures are the 90% cells at two, four and six decks; the largest is four decks
+at 90%, where the split quantile is 0.009321 against 0.009705. This is a
 quantile-precision limit at high penetration, not a sign reversal.
 
-The fixed-side check agrees at two decks and 90% (Banker 0.019444, Player
-0.030159, both positive) and disagrees at eight decks and 90%, where both fixed
-sides are negative while the better-side quantile is +0.000827. That is the
-selection effect: the positive eight-deck percentile comes from choosing the
-better side, not from either fixed side.
-
-The uniform-over-support law agrees on the support maximum at eight decks and 50%
-(-0.006286 in both) and disagrees on the 99th percentile (-0.007063 against
--0.007654). The hypergeometric law is the one that answers the question; the
-uniform law over-weights states a player never meets. The whole-hands penetration
-definition disagrees at eight decks and 90% (quantile -0.000258 against 0.000890).
-All four checks are in `artifacts/summaries/robustness.csv`; a disagreement is a
-result, not a failure.
+Checks 2-4 are narrower than the frozen plan. The fixed-side check runs only at
+2 and 8 decks, 90%, and compares only signs; it agrees at 2 decks (Banker
+0.019444, Player 0.030159) and disagrees at 8, where both fixed sides are
+negative while the better-side quantile is +0.000890 in that check (campaign
++0.000827): the selection effect. The uniform-law check runs only at 8 decks,
+50%, and its support-max row compares the sample maximum with itself, so it
+cannot fail; the 99th percentile disagrees (-0.007063 against -0.007654). The
+whole-hands check runs only at 8 decks, 90%, and compares signs (quantile
+-0.000258 against 0.000890). Deck ordering, the `d ≥ 2` uniform law, an
+independent support maximum, and crossing-depth movement are untested. These
+deviations weaken the robustness evidence, not the headline; they are tabulated
+in `docs/results.md`.
 
 ## 7. Threats to validity
 
@@ -308,11 +311,9 @@ ceiling monotonicity, the crossing consistency, the count ratio, and the
 committed expected headline without importing the figure or report modules. The
 manifest records the config digest, master seed, preregistration SHA, code
 commit, versions, platform, commands, chunk count, timings, and a hash for every
-summary and figure. The full campaign took 629.6 s on 12 workers; the stage
-timings are 3.58 s for the gate, 174.14 s for the ceiling cells, 31.67 s for the
-crossing, 291.02 s for the betting illustration, 104.01 s for robustness, and
-24.05 s for figures and the report. The smoke path is 125.2 s on one worker,
-inside 180 s; the test suite was 133.78 s at the campaign commit.
+summary and figure. The full campaign took 629.6 s on 12 workers; the smoke path
+125.2 s on one worker, inside 180 s; the test suite 133.78 s at the campaign
+commit.
 
 Determinism is enforced at the chunk level: each chunk has its own spawn key,
 results are accumulated in lexicographic order, and one census cell and one
@@ -330,9 +331,9 @@ crossing exists at 0.8897, but H2's monotonicity clause fails: the two-deck
 crossing is lower than the one-deck crossing. The oracle maximum is reported only
 with the probability of the state that attains it.
 
-What is not established: that a human captures this edge, that the tie is a
-practical bet, that the illustration tests the proposition, or anything about
-side bets, commission-free variants, the Red-8 rule, or continuous shufflers. The eight-deck maxima are lower bounds, the one-deck exact
+What is not established: that a human captures this edge, that the tie is
+practical, that the illustration tests the proposition, or anything about side
+bets, variants, or continuous shufflers. The eight-deck maxima are lower bounds, the one-deck exact
 claim covers four depths, and the deepest one-deck state is the last hand.
 
 ## References

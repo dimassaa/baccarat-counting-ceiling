@@ -131,6 +131,36 @@ def test_oracle_max_carries_weight():
             assert "lower bound" in row["label"]
 
 
+def test_robustness_seed_split_counts():
+    """The 29 agreeing seed-split rows are 16 proportions plus 13 quantiles."""
+    out_dir, _ = detect_root()
+    with (out_dir / "summaries" / "robustness.csv").open(newline="", encoding="utf-8") as fh:
+        rows = [r for r in csv.DictReader(fh) if r["check"] == "seed_split"]
+    proportions = [r for r in rows if r["metric"] == "pi"]
+    quantiles = [r for r in rows if r["metric"] == "q99"]
+    assert len(proportions) == 16
+    assert len(quantiles) == 16
+    assert all(r["agrees"] == "true" for r in proportions)
+    failing = {r["cell"] for r in quantiles if r["agrees"] != "true"}
+    assert len(quantiles) - len(failing) == 13
+    assert failing == {"2:0.9", "4:0.9", "6:0.9"}
+
+
+def test_tie_maximum_carries_weight_and_bound_label():
+    """Every tie maximum names its weight; d>=2 sample maxima are lower bounds."""
+    out_dir, _ = detect_root()
+    with (out_dir / "summaries" / "tie_cells.csv").open(newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    for row in rows:
+        weight = float(row["max_tie_weight"])
+        assert weight > 0.0
+        assert np.isfinite(1.0 / weight)
+        if row["method"] == "census":
+            assert row["max_tie_bound"] == "exact census"
+        else:
+            assert "lower bound" in row["max_tie_bound"]
+
+
 def test_committed_headline_final_values():
     """Snapshot the two headline cells at the campaign's committed values.
 

@@ -84,9 +84,41 @@ would change. None is silently dropped.
     package itself does not depend on Node. *Cost if wrong:* the budget test is
     skipped in an environment without Node.
 
+## Robustness and traceability
+
+15. **Robustness checks 2–4 are narrowed versus the frozen preregistration.**
+    The fixed-side check runs only at 2 and 8 decks/90% and compares signs; the
+    uniform-law check runs only at 8 decks/50%, and its support-max row compares
+    the sample maximum with itself; the whole-hands check runs only at
+    8 decks/90% and compares signs. The frozen plan asked for every cell, deck
+    ordering, the `d ≥ 2` uniform law, an independent support maximum, and
+    crossing-depth movement. The deviation is disclosed in `docs/results.md`
+    §11 and `ARTICLE.md` §6; the direction of the headline is unchanged.
+    *Cost if wrong:* evidence for robustness is weaker than the paper ideally
+    implies. Rerunning the three checks at the frozen scope needs no new
+    experiment design but would add ~100 s of campaign time and a fresh
+    `robustness.csv`.
+16. **The uniform support-max row is vacuous.** It compares
+    `uniform.best.max()` with `uniform.best.max()`, so it cannot disagree.
+    A real check needs an independent uniform-over-support sample. Deferred with
+    the rerun above; the row is labeled as vacuous in `docs/results.md`.
+    *Cost if wrong:* a reader can over-count the uniform-law evidence.
+17. **Full-campaign worker digest pair is absent.** `tests/test_determinism.py`
+    shows byte identity for one census cell, one MC cell, and the fast smoke;
+    the manifest records one full run, not a `--workers 1` versus `--workers 4`
+    digest pair. `docs/method.md` §13 states this. *Cost if wrong:* the
+    full-campaign worker-invariance claim rests on chunk-level tests, not a
+    full rerun.
+18. **Automated article-number check is narrowed.** `tests/test_headline.py`
+    checks `%` and `±0.` tokens against summaries, plus a curated list of
+    headline strings and intervals. Other decimal and scientific-notation
+    numbers are covered only by the manual traceability table. *Cost if wrong:*
+    a typo in an unchecked number can pass. Broadening the checker needs a
+    derived-value map so legitimate rounded percentages are not flagged.
+
 ## Spec corrections
 
-15. **Six-deck tie spot check.** The specification's §9.3 row labels the
+19. **Six-deck tie spot check.** The specification's §9.3 row labels the
     eight-deck tie value `-0.143596287787236` as "6-deck". The basics page
     prints `-0.144382` for six decks and `-0.143596` for eight; the gate uses
     the six-deck value and the 15-digit rows already cover eight. Reported to

@@ -74,7 +74,7 @@ for proportions, and percentile bootstrap (`B = 2,000`) for sampled quantiles.
 | tie at 8 decks / 90% | `Q^t(0.99) = -0.0343`, positive fraction 0.219% [0.1919%, 0.2499%]: **no practical edge** |
 | count comparison | 1.44% oracle vs the published Banker-only 0.0131% linear-count frequency; ratio 109.9×, different objects |
 | betting illustration | all three fixed-stake Banker arms lose about 1% per unit staked; Martingale ruins 33% of sessions |
-| robustness | seed split agrees on all proportions and on 29/32 quantile comparisons; fixed-side sign flips at 8 decks / 90%; uniform-law and whole-hand penetration checks disagree as expected |
+| robustness | seed split agrees on all 16 proportions and 13 of 16 quantile comparisons (failures: 2, 4, 6 decks at 90%); fixed-side sign flips at 8 decks / 90%; uniform-law and whole-hand penetration checks disagree as expected |
 
 The betting-system section is a proposition with assumptions plus an illustration, not an
 experiment that establishes the theorem. The 1.44% versus 0.0131% gap is an object mismatch:
@@ -86,9 +86,10 @@ linear count betting Banker only across all hands.
 1. **`d ≥ 2` maxima are lower bounds.** The eight-deck 90% sample covers `3.29e-05` of the
    reachable support, so the true support maximum is at least the reported value and almost
    certainly larger.
-2. **The one-deck exact claim covers four depths.** It does not cover every penetration;
-   between the named depths the evidence is sampled or bisected. The deepest reachable state
-   is 88.46%, the last hand, not 90%.
+2. **The one-deck exact claim covers four depths.** It does not cover every penetration.
+   For `d ≥ 2` the curve is sampled or bisected; the one-deck census has no coverage
+   between the four named depths. The deepest reachable state is 88.46%, the last
+   hand, not 90%.
 3. **The oracle assumes error-free exact counts and optimal selection.** Execution error,
    table limits aside from the illustration, and the opportunity cost of tracking are outside
    the model. The tie's positive eight-deck fraction is 0.219% and its weighted 99th

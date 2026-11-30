@@ -108,6 +108,7 @@ TIE_COLUMNS = [
     "pi_tie_hi",
     "max_tie",
     "max_tie_weight",
+    "max_tie_bound",
     "degenerate_stub_E",
     "degenerate_stub_weight",
 ]

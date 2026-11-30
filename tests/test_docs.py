@@ -65,8 +65,11 @@ def test_article_has_the_headline_with_ci_and_n():
     assert "n = 100,000" in text
     assert "95% CI" in text
     assert "+0.00083 per unit" in text
+    assert "+0.00070" in text
+    assert "+0.00097" in text
     assert "1.44%" in text
     assert "0.0131%" in text
+    assert "4,915" in text
     assert "6.558e-12" in text
 
 

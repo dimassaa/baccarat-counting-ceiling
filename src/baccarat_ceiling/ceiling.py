@@ -358,6 +358,11 @@ def tie_row(result: CellResult) -> dict:
         "pi_tie_hi": float(pi_hi),
         "max_tie": float(tie[argmax]),
         "max_tie_weight": max_weight,
+        "max_tie_bound": (
+            "exact census"
+            if s.method == "census"
+            else f"sample max, lower bound at M={s.coverage}"
+        ),
         "degenerate_stub_E": 8.0,
         "degenerate_stub_weight": stub_weight,
     }

@@ -174,12 +174,21 @@ excluded from the headline.
 | 6 | 0.90064 | 281 | -0.003846 | 0.0089400 | 0.0083752 | 0.0095426 | +0.353048 | 9.114e-11 | 2.696e-18 |
 | 8 | 0.89904 | 374 | -0.034271 | 0.0021900 | 0.0019188 | 0.0024995 | +0.179740 | 2.906e-11 | 1.350e-24 |
 
+The `max tie` column is exact for one deck and for the `n = 0` full-shoe rows.
+For `d ≥ 2` at `n > 0` it is a sample maximum and therefore a lower bound; the
+`max_tie_bound` column in `tie_cells.csv` labels every row.
+
 At eight decks and 90% the practical-edge trigger fails on both clauses:
-`π^t = 0.219% < 1%` and `Q^t(0.99) = -0.0343 < 0`. The headline for that cell is
-**no practical edge**. At one deck and 88.46% the exact weighted tie quantile is
-+2.6 and the positive fraction is 33.443%, but this is one hand left in a
-one-deck shoe; it is not an actionable strategy. Any claimed tie edge `e`
-requires `|P_hat_T - P_T| < e/9`.
+`π^t = 0.219% < 1%` and `Q^t(0.99) = -0.0343 < 0`. The headline for that
+decision cell is **no practical edge**. At two decks and 90.38% the weighted
+quantile is +0.4714 and the positive fraction is 15.502%; at four decks
+and 89.90% they are +0.0598 and 3.143%. Both would pass the H4 numeric trigger,
+which is defined only at 8 decks/90%; both are late-shoe states (10 and 21 cards
+remaining) and carry the same `e/9` fragility as the one-deck cell, so they do
+not make the tie a practical strategy. At one deck and 88.46% the exact weighted
+tie quantile is +2.6 and the positive fraction is 33.443%, but this is one hand
+left in a one-deck shoe; it is not an actionable strategy. Any claimed tie edge
+`e` requires `|P_hat_T - P_T| < e/9`.
 
 ## 7. Count comparison
 
@@ -236,14 +245,21 @@ doubling, consistent with `e/9`.
 
 ## 10. Robustness
 
-`robustness.csv`. Thirty-three rows; a disagreement is a result, not a failure.
+`robustness.csv`. Thirty-nine rows: 32 seed-split comparisons (16 proportions
+and 16 quantiles) plus four fixed-side, two uniform-law, and one whole-hand row.
+A disagreement is a result, not a failure.
 
 | check | comparison | rows agree | rows disagree | verdict |
 |---|---|---|---|---|
-| independent seed split (`777`) | `π` and `Q(0.99)` at all 16 `d ≥ 2` cells | 29 | 3 | mostly agrees; 90% quantiles at 2, 4, 6 decks miss the 0.01-point band |
-| fixed-side metric | always Banker / always Player vs `BEST` at 2 and 8 decks, 90% | 2 | 2 | agrees at 2 decks; sign flips at 8 decks |
-| uniform-over-support law | `Q(0.99)` and support max at 8 decks, 50% | 1 | 1 | percentile disagrees; support max agrees |
-| whole-hands penetration | `Q(0.99)` at 8 decks, 90% | 0 | 1 | disagrees |
+| independent seed split (`777`) | `π` and `Q(0.99)` at all 16 `d ≥ 2` cells | 29 | 3 | all 16 proportions agree; 13/16 quantiles agree; failures at 2, 4, 6 decks, 90% |
+| fixed-side metric | always Banker / always Player vs `BEST` at 2 and 8 decks, 90% | 2 | 2 | narrowed to two cells and sign only; agrees at 2 decks, sign flips at 8 |
+| uniform-over-support law | `Q(0.99)` at 8 decks, 50%, plus a self-comparison support-max row | 1 | 1 | percentile disagrees; support max compares the same sample maximum with itself, so it is vacuous |
+| whole-hands penetration | `Q(0.99)` at 8 decks, 90% | 0 | 1 | narrowed to one cell and sign only; disagrees |
+
+The 29 agreeing seed-split rows are **16 proportions plus 13 quantiles**, not
+29 of 32 quantiles. The three quantile failures are the 90% cells at 2, 4 and 6
+decks. The fixed-side and whole-hand checks were not run at the preregistered
+scope and decision rule; see §11.
 
 Disagreements in detail:
 
@@ -273,6 +289,9 @@ primary one. All rows are in `artifacts/summaries/robustness.csv`.
 | The one-deck exact claim covers four depths, not every penetration. | Exactness is claimed only at `n = 13, 26, 39, 46`; between them the evidence is sampled/bisected. |
 | `ceiling_cells.csv` adds `p99_lo`, `p99_hi`; `ceiling_curve.csv` adds `Q_p99_lo`, `Q_p99_hi`; `betting_terminal_ecdf.csv` is an extra summary. | Adds the intervals the statistics require; no claim changes. |
 | The seed-split 0.01-point quantile criterion fails at 2, 4 and 6 decks at 90%. | Reported as a robustness failure; the proportion checks and sign of the headline are unaffected. |
+| Fixed-side check narrowed: run only at 2 and 8 decks, 90%, and compared only on the sign of `Q(0.99)`. The frozen plan required every cell and preservation of the deck ordering. | The selection-effect direction is checked at representative cells, but the preregistered ordering claim is not tested. The headline is unaffected. |
+| Uniform-law check narrowed: run only at 8 decks, 50%. Its support-max row compares the sample maximum with itself, so it cannot disagree. The frozen plan asked for the `d ≥ 2` distribution and an independent support maximum. | The percentile disagreement stands, but the support-max "agreement" is not evidence. The hypergeometric law remains the primary one; the headline is unaffected. |
+| Whole-hands check narrowed: run only at 8 decks, 90%, and compared only on the sign of `Q(0.99)`. The frozen plan required no crossing depth to move by more than one grid step. | The sign check is reported; the preregistered crossing-depth rule is not tested. The headline is unaffected. |
 | The exact-composition half-Kelly arm's realized mean is negative and has no interval. | Labeled as an illustration; it is not used as evidence for the proposition. |
 
 ## 12. Traceability table
@@ -292,6 +311,11 @@ Every number in README and ARTICLE is read from one of these files/columns.
 | crossing depths | 0.75, 0.6796875, 0.805889, 0.862981, 0.889724 | `crossing.csv`, `q=0.99` |
 | tie 8-deck Q99 | -0.0342708509268 | `tie_cells.csv` row `8,374` |
 | tie 8-deck positive fraction | 0.00219 [0.0019188, 0.0024995] | `tie_cells.csv` row `8,374` |
+| tie 8-deck max | +0.179739661511, 2.906233e-11 | `tie_cells.csv` row `8,374`, columns `max_tie`, `max_tie_weight` |
+| tie 6-deck Q99 / fraction | -0.00384581430188 / 0.00894 | `tie_cells.csv` row `6,281` |
+| tie 4-deck Q99 / fraction | +0.0598214285714 / 0.03143 | `tie_cells.csv` row `4,187` |
+| tie 2-deck Q99 / fraction | +0.471428571429 / 0.15502 | `tie_cells.csv` row `2,94` |
+| tie 1-deck Q99 / fraction | +2.6 / 0.334426471079 | `tie_cells.csv` row `1,46` |
 | tie stub weight | 1.34983154186e-24 | `tie_cells.csv` row `8,374` |
 | count ratio at 8 decks | 109.923664122 | `count_comparison.csv` row `8` |
 | betting means | -0.0098611, -0.0100512, -0.0112564, -0.0187964 | `betting_sim.csv` column `mean_ev` |
