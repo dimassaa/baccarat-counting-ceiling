@@ -1,0 +1,6 @@
+deck,penetration,oracle_pi_positive,oracle_lo,oracle_hi,linear_count_pi,ratio,instrument_note
+1,0.884615384615,0.431361808226,0.431361808226,0.431361808226,0.000131,3292.83823073,"oracle: exact composition, better of Banker/Player, one depth; published: one linear count, Banker only, 8 decks, all hands; different objects, ratio descriptive only"
+2,0.903846153846,0.22152,0.218956903771,0.224104490796,0.000131,1690.99236641,"oracle: exact composition, better of Banker/Player, one depth; published: one linear count, Banker only, 8 decks, all hands; different objects, ratio descriptive only"
+4,0.899038461538,0.07485,0.07323529551,0.0764973671596,0.000131,571.374045802,"oracle: exact composition, better of Banker/Player, one depth; published: one linear count, Banker only, 8 decks, all hands; different objects, ratio descriptive only"
+6,0.900641025641,0.03277,0.0316843767274,0.0338915187897,0.000131,250.152671756,"oracle: exact composition, better of Banker/Player, one depth; published: one linear count, Banker only, 8 decks, all hands; different objects, ratio descriptive only"
+8,0.899038461538,0.0144,0.0136800524138,0.0151572544011,0.000131,109.923664122,"oracle: exact composition, better of Banker/Player, one depth; published: one linear count, Banker only, 8 decks, all hands; different objects, ratio descriptive only"

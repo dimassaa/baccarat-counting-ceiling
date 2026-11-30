@@ -1,0 +1,288 @@
+{
+  "artifacts": {
+    "artifacts/expected/headline.json": "b92c01b93a45e2ed8683c16783eede162bcc7d7eb6702e2b61de7be787156769",
+    "artifacts/figures/fig1_validation.png": "c712f15e98796fdb16d5c4023869af99d5d95c665b52682de49694ef596f0532",
+    "artifacts/figures/fig2_ceiling_curve.png": "c3ff3a5973b5e5af372d4f8583496c52cfbd13dd4466a8c1030ee461198ed397",
+    "artifacts/figures/fig3_edge_distribution.png": "b6900df2be240b5b499dbe278dd9c6cc50554d4b2d7190f9d051a5154c5cc953",
+    "artifacts/figures/fig4_crossing.png": "04791e98c5a7e7b17720851bd7fb8f907fe87c8d93dfd10ec1640b31579d0318",
+    "artifacts/figures/fig5_betting.png": "ea69559565bdd31daaa96deffe954750ce6699b8e096878914220b525792ddfe",
+    "artifacts/figures/fig6_kelly.png": "51b7d68994140b4aff071aa2ef4c2b41115009ce76ec9729c96e749ecce53e37",
+    "artifacts/figures/fig7_count_vs_oracle.png": "cb0b869e35d947354e5fd3bb68a8b5d12ff652c7d686b9c9bb8fdaa3417ce62a",
+    "artifacts/smoke/expected/headline.json": "9d57cdee2676600eea0c0fe731c7e313db1dba8c0b73434ce0313e97462fe7b1",
+    "artifacts/smoke/figures/fig1_validation.png": "c712f15e98796fdb16d5c4023869af99d5d95c665b52682de49694ef596f0532",
+    "artifacts/smoke/figures/fig2_ceiling_curve.png": "b484c80a0bca041d3acc96676e514507658be4781cb220106bd9ba66f0e60a38",
+    "artifacts/smoke/figures/fig3_edge_distribution.png": "2f93543546ba987139a8bf573eb633653ab9283d3f789a927c225979d6fdbaed",
+    "artifacts/smoke/figures/fig4_crossing.png": "f3226dd60da0acdb773e3f3b1189c42c7c70fb923b49fb679aa07164484d7a18",
+    "artifacts/smoke/figures/fig5_betting.png": "d9e2dab5678938335dd1fcc1fe6bafafd6105238d2ae5786b28534da3e61502b",
+    "artifacts/smoke/figures/fig6_kelly.png": "51b7d68994140b4aff071aa2ef4c2b41115009ce76ec9729c96e749ecce53e37",
+    "artifacts/smoke/figures/fig7_count_vs_oracle.png": "4fdbcc669aca484ad0a94018325adcdef3596e4b71c11accab8c79c473245805",
+    "artifacts/smoke/reports/explorer.html": "3a481c1bb5db86236ba9050ed4fe75044fd4937df0307c691129d0decfe9fd58",
+    "artifacts/smoke/reports/index.html": "45d58ab2cea89daf43d1474b16c0c995bd73d60ee4221b5d2cc8bcbcae47fb36",
+    "artifacts/smoke/summaries/betting_sim.csv": "fb95b0892f50c25c8aa6dbf6ec0962d3dc287c26bfec7108835f59d3520e18e4",
+    "artifacts/smoke/summaries/betting_terminal_ecdf.csv": "52131487a4198a8e30b1a0f5baafa43eb0433e197cf439bc8cad5050f6d79bcb",
+    "artifacts/smoke/summaries/ceiling_cells.csv": "de09c5e457a28790123072065e83d03cdeb5be2f2d3a8dbdaca89d75114e7003",
+    "artifacts/smoke/summaries/ceiling_curve.csv": "dafac436ff82d2ad83993187c6d10c78fcc12c2d031e2a96af333251c76c81c1",
+    "artifacts/smoke/summaries/count_comparison.csv": "3f5c8e60efe96fbc9f6f04397e20e72ea8bd2d823e472934b748ee2ac1516cb7",
+    "artifacts/smoke/summaries/crossing.csv": "86c909fbfa59ed47c5cd15acd12cf832cb245e6b59a00f79f2e403ebcd5f060e",
+    "artifacts/smoke/summaries/extremes.json": "75d55db6603e354de6928abca05e9331695472f641b05b623274444bb6103188",
+    "artifacts/smoke/summaries/full_shoe_ev.csv": "e902a79f6e44e6f81fd93333db0f403644bdf4f1ab487c21a8eca514af406da8",
+    "artifacts/smoke/summaries/kelly.csv": "d029ae5036fb72ae50f02c71e13a3057f0dd3dcc989c4620964399ee9e6f61bc",
+    "artifacts/smoke/summaries/quantiles_1deck.csv": "30ddf65553b2f850e787aa7c5c8bb5707a399dfa5be2f8ec114b61da28174525",
+    "artifacts/smoke/summaries/robustness.csv": "10338eb70ad2c1aa4b3fe6708279a236ce4057336077c40e5d6c111d72b18b56",
+    "artifacts/smoke/summaries/tie_cells.csv": "3fd4e486fae307a24649b2f19354790a64bb79b42e6e6279d5bc8aa1122155b0",
+    "artifacts/smoke/summaries/validation_gate.csv": "ccc2b5c405962f4aa4a1f34ac4dda40679205eeb793d9b90998f8b4b7819cfc8",
+    "artifacts/summaries/betting_sim.csv": "1599504165494154b59e3f4a8c90cf60dadaee99361e1905b05649660ebfc808",
+    "artifacts/summaries/betting_terminal_ecdf.csv": "22d2d734ec9da7fe1aa005264ce4c1ce656db5bf5613765e3b45a7aaa71de984",
+    "artifacts/summaries/ceiling_cells.csv": "8cbb73f9bcaf9f6d00544cf6385722154f6e413ef7b88b9c77ebbe6f185e40d0",
+    "artifacts/summaries/ceiling_curve.csv": "f55593a577fcf8b54ac70d9a5a92ea436fdb135c753fc7817d793781e4569732",
+    "artifacts/summaries/count_comparison.csv": "9d5f170c32577ef39a4dc424efb2423f2c5871bf70ed2bb3ea962aeb92ccb243",
+    "artifacts/summaries/crossing.csv": "f8b0358423b930727f65ea3273354f1128b8f95c3937d74b156ff2ca8c7f067c",
+    "artifacts/summaries/extremes.json": "dd64139b8eede8d01fe8dae35f29047d9b85519895a20589863f2060a57231c3",
+    "artifacts/summaries/full_shoe_ev.csv": "e902a79f6e44e6f81fd93333db0f403644bdf4f1ab487c21a8eca514af406da8",
+    "artifacts/summaries/kelly.csv": "d029ae5036fb72ae50f02c71e13a3057f0dd3dcc989c4620964399ee9e6f61bc",
+    "artifacts/summaries/quantiles_1deck.csv": "3e5540837c0d9ba801bff4df0f6a3a856fbb0f31e530aac6c95af369806e643a",
+    "artifacts/summaries/robustness.csv": "76c5d25d05d5f615ac4b9d7c77e5b43141abae7ea23580ff809d11923b33d867",
+    "artifacts/summaries/tie_cells.csv": "d39dcc15d9a9515e20b097ef16fedc0bc91b2acc3803038a0d9da54d9380d1d8",
+    "artifacts/summaries/validation_gate.csv": "b896c3b9c3d2f4ede549dc6d8cf8813a3eaf81c0e1c23ad98fad8c2ffcae5532",
+    "reports/explorer.html": "542ebf31f0294de2ce29c57f51f05f617f2d9ea919827af61d373c6a8b86db41",
+    "reports/index.html": "76984a3a309ef36e37f81aadc93fb5ca4629541ba4d2eb616ee517a8f75f4b88"
+  },
+  "cell_timings": {
+    "d1_p0": 0.20428597399950377,
+    "d1_p0.25": 9.719130923999728,
+    "d1_p0.5": 53.36370673900001,
+    "d1_p0.75": 6.644951064000452,
+    "d1_p0.9": 0.7126163110006019,
+    "d2_p0": 0.20331621300010738,
+    "d2_p0.25": 6.274150123000254,
+    "d2_p0.5": 6.2608945699994365,
+    "d2_p0.75": 6.247182807999707,
+    "d2_p0.9": 6.267468854999606,
+    "d4_p0": 0.2050078719994417,
+    "d4_p0.25": 6.4629332029999205,
+    "d4_p0.5": 6.3833616649999385,
+    "d4_p0.75": 6.592909465000048,
+    "d4_p0.9": 6.266200222999942,
+    "d6_p0": 0.21258323999973072,
+    "d6_p0.25": 6.3832612739997785,
+    "d6_p0.5": 6.2174617970003965,
+    "d6_p0.75": 6.443507967999722,
+    "d6_p0.9": 6.6654684969998925,
+    "d8_p0": 0.2285388709997278,
+    "d8_p0.25": 6.613678198999878,
+    "d8_p0.5": 6.449217311000211,
+    "d8_p0.75": 6.23576950900042,
+    "d8_p0.9": 6.2746250709997184
+  },
+  "chunk_count": 816,
+  "commands": [
+    "python -m baccarat_ceiling.cli --full"
+  ],
+  "config": {
+    "M": 100000,
+    "betting_blocks": 100,
+    "betting_hands": 1000000,
+    "bisection_M": 20000,
+    "bisection_steps": 7,
+    "bootstrap_B": 2000,
+    "cell_specs": [
+      [
+        1,
+        0.0,
+        "census",
+        null
+      ],
+      [
+        1,
+        0.25,
+        "census",
+        null
+      ],
+      [
+        1,
+        0.5,
+        "census",
+        null
+      ],
+      [
+        1,
+        0.75,
+        "census",
+        null
+      ],
+      [
+        1,
+        0.9,
+        "census",
+        null
+      ],
+      [
+        2,
+        0.0,
+        "census",
+        null
+      ],
+      [
+        2,
+        0.25,
+        "mc",
+        100000
+      ],
+      [
+        2,
+        0.5,
+        "mc",
+        100000
+      ],
+      [
+        2,
+        0.75,
+        "mc",
+        100000
+      ],
+      [
+        2,
+        0.9,
+        "mc",
+        100000
+      ],
+      [
+        4,
+        0.0,
+        "census",
+        null
+      ],
+      [
+        4,
+        0.25,
+        "mc",
+        100000
+      ],
+      [
+        4,
+        0.5,
+        "mc",
+        100000
+      ],
+      [
+        4,
+        0.75,
+        "mc",
+        100000
+      ],
+      [
+        4,
+        0.9,
+        "mc",
+        100000
+      ],
+      [
+        6,
+        0.0,
+        "census",
+        null
+      ],
+      [
+        6,
+        0.25,
+        "mc",
+        100000
+      ],
+      [
+        6,
+        0.5,
+        "mc",
+        100000
+      ],
+      [
+        6,
+        0.75,
+        "mc",
+        100000
+      ],
+      [
+        6,
+        0.9,
+        "mc",
+        100000
+      ],
+      [
+        8,
+        0.0,
+        "census",
+        null
+      ],
+      [
+        8,
+        0.25,
+        "mc",
+        100000
+      ],
+      [
+        8,
+        0.5,
+        "mc",
+        100000
+      ],
+      [
+        8,
+        0.75,
+        "mc",
+        100000
+      ],
+      [
+        8,
+        0.9,
+        "mc",
+        100000
+      ]
+    ],
+    "chunk_size": 5000,
+    "decks": [
+      1,
+      2,
+      4,
+      6,
+      8
+    ],
+    "fast": false,
+    "initial_bankroll": 1000.0,
+    "master_seed": 20261129,
+    "oracle_blocks": 10,
+    "oracle_hands": 100000,
+    "package_version": "0.1.0",
+    "penetrations": [
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      0.9
+    ],
+    "schema_version": 1,
+    "sim_seed": 20261130,
+    "smoke": false
+  },
+  "config_digest": "7dd1667eeaaafd8d21725d2bb798f06755297f960238cec1a870a8983d3ac71f",
+  "full": true,
+  "generated_utc": "2026-11-30T12:47:05Z",
+  "git_commit": "6331f5c72adf6194cf93d8bce94266a86724c82e",
+  "master_seed": 20261129,
+  "numpy_version": "2.5.5",
+  "platform": "Linux-7.3.1-1-cachyos-x86_64-with-glibc2.44",
+  "prereg_sha": "69b3ab80cd09c7d7f11daaae1f58636ffc353035",
+  "python_version": "3.12.14",
+  "schema_version": 1,
+  "smoke": false,
+  "stage_timings": {
+    "betting": 291.0171829410001,
+    "ceiling": 174.13719379699978,
+    "count_comparison": 0.00012906099982501473,
+    "crossing": 31.666401367000617,
+    "figures": 1.1405322410000736,
+    "full_shoe_ev": 0.9699790779995965,
+    "kelly": 0.0003138760002912022,
+    "report_explorer": 22.91160438099996,
+    "robustness": 104.01050293300068,
+    "validation_gate": 3.5763922719997936
+  }
+}

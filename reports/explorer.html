@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shoe-state explorer — baccarat composition edge</title>
+<style>
+:root { color-scheme: light; }
+body { font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+       margin: 0 auto; max-width: 1180px; padding: 2rem 1.25rem 4rem; color: #1a1a1a; }
+h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
+p.note { color: #555; max-width: 70ch; }
+.panel { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+label { display: inline-block; margin: .25rem .5rem .25rem 0; font-size: .9rem; color: #333; }
+input[type=number] { width: 4.2rem; margin-left: .3rem; padding: .2rem .3rem;
+       border: 1px solid #bbb; border-radius: 4px; font: inherit; }
+select { padding: .25rem; font: inherit; }
+button { padding: .35rem .7rem; margin: .2rem .3rem .2rem 0; border: 1px solid #888;
+          border-radius: 5px; background: #f7f7f7; font: inherit; cursor: pointer; }
+button:hover { background: #eee; }
+button:focus, input:focus, select:focus { outline: 2px solid #0072B2; outline-offset: 1px; }
+.out { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
+.out div { background: #f7f7f7; border-radius: 6px; padding: .5rem .6rem; }
+.out b { display: block; font-size: .78rem; color: #555; font-weight: 600;
+          text-transform: uppercase; letter-spacing: .03em; }
+.out span { font-variant-numeric: tabular-nums; font-size: 1.05rem; }
+table { border-collapse: collapse; width: 100%; font-size: .78rem; }
+th, td { border-bottom: 1px solid #e5e5e5; padding: .25rem .3rem; text-align: right; }
+th { position: sticky; top: 0; background: #fff; }
+td.counts { text-align: left; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+tbody tr:nth-child(even) { background: #fafafa; }
+.scroll { max-height: 22rem; overflow: auto; border: 1px solid #ddd; border-radius: 6px; }
+.status { font-weight: 600; }
+.status.ok { color: #00796b; }
+.status.bad { color: #b3261e; }
+.noscript { border: 1px solid #b3261e; background: #fff6f5; padding: 1rem; border-radius: 8px; }
+img { max-width: 100%; height: auto; border: 1px solid #ddd; border-radius: 6px; }
+</style>
+</head>
+<body>
+<h1>Shoe-state explorer</h1>
+<p class="note">Exact conditional expected value of one punto-banco hand from a known
+composition. This page is an illustration of the exact engine, not betting advice.
+The state space is the finding: removing one card of value <em>v</em> moves Banker,
+Player, and Tie by different amounts, and the effect depends on the rest of the shoe.</p>
+<p id="selftest" class="status" aria-live="polite">Running the 200-fixture self-test…</p>
+
+<div class="panel">
+  <h2>Choose a state</h2>
+  <label>decks <select id="decks"><option value='1'>1</option><option value='2'>2</option><option value='3'>3</option><option value='4'>4</option><option value='5'>5</option><option value='6'>6</option><option value='7'>7</option><option value='8'>8</option></select></label>
+  <p><label>c0<input type='number' id='c0' min='0' step='1' value='0'></label><label>c1<input type='number' id='c1' min='0' step='1' value='0'></label><label>c2<input type='number' id='c2' min='0' step='1' value='0'></label><label>c3<input type='number' id='c3' min='0' step='1' value='0'></label><label>c4<input type='number' id='c4' min='0' step='1' value='0'></label><label>c5<input type='number' id='c5' min='0' step='1' value='0'></label><label>c6<input type='number' id='c6' min='0' step='1' value='0'></label><label>c7<input type='number' id='c7' min='0' step='1' value='0'></label><label>c8<input type='number' id='c8' min='0' step='1' value='0'></label><label>c9<input type='number' id='c9' min='0' step='1' value='0'></label></p>
+  <p><button type='button' class='rm' data-v='0' aria-label='Remove one card of value 0'>−0</button><button type='button' class='rm' data-v='1' aria-label='Remove one card of value 1'>−1</button><button type='button' class='rm' data-v='2' aria-label='Remove one card of value 2'>−2</button><button type='button' class='rm' data-v='3' aria-label='Remove one card of value 3'>−3</button><button type='button' class='rm' data-v='4' aria-label='Remove one card of value 4'>−4</button><button type='button' class='rm' data-v='5' aria-label='Remove one card of value 5'>−5</button><button type='button' class='rm' data-v='6' aria-label='Remove one card of value 6'>−6</button><button type='button' class='rm' data-v='7' aria-label='Remove one card of value 7'>−7</button><button type='button' class='rm' data-v='8' aria-label='Remove one card of value 8'>−8</button><button type='button' class='rm' data-v='9' aria-label='Remove one card of value 9'>−9</button></p>
+  <p>
+    <button type="button" id="recompute">Recompute</button>
+    <button type="button" id="reset">Reset to full shoe</button>
+    <button type="button" id="zero">All values zero</button>
+  </p>
+  <div class="out" aria-live="polite">
+    <div><b>E<sub>b</sub> (Banker)</b><span id="eb">—</span></div>
+    <div><b>E<sub>p</sub> (Player)</b><span id="ep">—</span></div>
+    <div><b>E<sub>t</sub> (Tie)</b><span id="et">—</span></div>
+    <div><b>BEST</b><span id="best">—</span></div>
+    <div><b>House edge (better side)</b><span id="edge">—</span></div>
+    <div><b>Q(0.99) nearest depth</b><span id="q99">—</span></div>
+    <div><b>Kelly fraction (better side)</b><span id="kelly">—</span></div>
+    <div><b>Half-Kelly stake at 1000</b><span id="stake">—</span></div>
+  </div>
+  <p class="note" id="depthnote"></p>
+</div>
+
+<h2>Why this page</h2>
+<p class="note">The exact composition edge is a ten-dimensional object. A linear count
+projects it onto one dimension; the difference is the object-mismatch discussion in
+the report. The static figure <a href="../artifacts/figures/fig3_edge_distribution.png">fig3_edge_distribution.png</a>
+shows the weighted distribution and is the fallback if JavaScript is disabled.</p>
+
+<noscript>
+  <div class="noscript">
+    <p><strong>JavaScript is disabled.</strong> The interactive recomputation is
+    unavailable, but the 200 validation fixtures below are rendered as static HTML and
+    the committed static fallback figure is linked here:
+    <a href="../artifacts/figures/fig3_edge_distribution.png">fig3_edge_distribution.png</a>.</p>
+    <p>The Python values in the table are the ground truth; the JavaScript columns are
+    blank without scripting.</p>
+  </div>
+</noscript>
+
+<h2>Validation fixtures (200 states)</h2>
+<p class="note">Each row is a composition (ten integer counts for values 0..9) and the
+Python exact EV. On load the page recomputes every row in JavaScript and reports the
+maximum absolute difference; the build test requires it to be below 1e-9.</p>
+<div class="scroll"><table id='fixtures' class='fixtures'>
+<thead><tr><th>#</th><th>counts (0..9)</th><th>Python E<sub>b</sub></th><th>Python E<sub>p</sub></th><th>Python E<sub>t</sub></th><th>JS E<sub>b</sub></th><th>JS E<sub>p</sub></th><th>JS E<sub>t</sub></th><th>max |err|</th></tr></thead><tbody>
+<tr><td>1</td><td class='counts'>16 4 4 4 4 4 4 4 4 4</td><td>-0.0101174828906</td><td>-0.012863724868</td><td>-0.157461269287</td><td class='jsb' data-i='0'>—</td><td class='jsp' data-i='0'>—</td><td class='jst' data-i='0'>—</td><td class='err' data-i='0'>—</td></tr>
+<tr><td>2</td><td class='counts'>32 8 8 8 8 8 8 8 8 8</td><td>-0.0103890529983</td><td>-0.0125645837292</td><td>-0.150227968366</td><td class='jsb' data-i='1'>—</td><td class='jsp' data-i='1'>—</td><td class='jst' data-i='1'>—</td><td class='err' data-i='1'>—</td></tr>
+<tr><td>3</td><td class='counts'>64 16 16 16 16 16 16 16 16 16</td><td>-0.0105169474908</td><td>-0.0124211263192</td><td>-0.145916434741</td><td class='jsb' data-i='2'>—</td><td class='jsp' data-i='2'>—</td><td class='jst' data-i='2'>—</td><td class='err' data-i='2'>—</td></tr>
+<tr><td>4</td><td class='counts'>96 24 24 24 24 24 24 24 24 24</td><td>-0.0105584869548</td><td>-0.0123741489864</td><td>-0.144381597978</td><td class='jsb' data-i='3'>—</td><td class='jsp' data-i='3'>—</td><td class='jst' data-i='3'>—</td><td class='err' data-i='3'>—</td></tr>
+<tr><td>5</td><td class='counts'>128 32 32 32 32 32 32 32 32 32</td><td>-0.0105790578425</td><td>-0.0123508132892</td><td>-0.143596287787</td><td class='jsb' data-i='4'>—</td><td class='jsp' data-i='4'>—</td><td class='jst' data-i='4'>—</td><td class='err' data-i='4'>—</td></tr>
+<tr><td>6</td><td class='counts'>6 0 0 0 0 0 0 0 0 0</td><td>0</td><td>0</td><td>8</td><td class='jsb' data-i='5'>—</td><td class='jsp' data-i='5'>—</td><td class='jst' data-i='5'>—</td><td class='err' data-i='5'>—</td></tr>
+<tr><td>7</td><td class='counts'>0 0 0 3 3 0 0 0 0 0</td><td>-0.015</td><td>0</td><td>2.6</td><td class='jsb' data-i='6'>—</td><td class='jsp' data-i='6'>—</td><td class='jst' data-i='6'>—</td><td class='err' data-i='6'>—</td></tr>
+<tr><td>8</td><td class='counts'>0 0 0 0 0 0 0 3 3 0</td><td>0.56</td><td>-0.6</td><td>-1</td><td class='jsb' data-i='7'>—</td><td class='jsp' data-i='7'>—</td><td class='jst' data-i='7'>—</td><td class='err' data-i='7'>—</td></tr>
+<tr><td>9</td><td class='counts'>0 0 4 2 0 0 0 0 0 0</td><td>-0.666666666667</td><td>0.666666666667</td><td>2</td><td class='jsb' data-i='8'>—</td><td class='jsp' data-i='8'>—</td><td class='jst' data-i='8'>—</td><td class='err' data-i='8'>—</td></tr>
+<tr><td>10</td><td class='counts'>0 0 0 0 0 0 0 0 0 6</td><td>0</td><td>0</td><td>8</td><td class='jsb' data-i='9'>—</td><td class='jsp' data-i='9'>—</td><td class='jst' data-i='9'>—</td><td class='err' data-i='9'>—</td></tr>
+<tr><td>11</td><td class='counts'>127 32 32 32 32 32 32 32 32 32</td><td>-0.0105603019403</td><td>-0.0123685889207</td><td>-0.143083409689</td><td class='jsb' data-i='10'>—</td><td class='jsp' data-i='10'>—</td><td class='jst' data-i='10'>—</td><td class='err' data-i='10'>—</td></tr>
+<tr><td>12</td><td class='counts'>128 31 32 32 32 32 32 32 32 32</td><td>-0.0105350203663</td><td>-0.0123956116952</td><td>-0.143467036894</td><td class='jsb' data-i='11'>—</td><td class='jsp' data-i='11'>—</td><td class='jst' data-i='11'>—</td><td class='err' data-i='11'>—</td></tr>
+<tr><td>13</td><td class='counts'>128 32 31 32 32 32 32 32 32 32</td><td>-0.0105268230811</td><td>-0.0124050689978</td><td>-0.143835527432</td><td class='jsb' data-i='12'>—</td><td class='jsp' data-i='12'>—</td><td class='jst' data-i='12'>—</td><td class='err' data-i='12'>—</td></tr>
+<tr><td>14</td><td class='counts'>128 32 32 31 32 32 32 32 32 32</td><td>-0.0105141339642</td><td>-0.0124180117481</td><td>-0.143810350707</td><td class='jsb' data-i='13'>—</td><td class='jsp' data-i='13'>—</td><td class='jst' data-i='13'>—</td><td class='err' data-i='13'>—</td></tr>
+<tr><td>15</td><td class='counts'>128 32 32 32 31 32 32 32 32 32</td><td>-0.010463338647</td><td>-0.0124703325755</td><td>-0.14388864695</td><td class='jsb' data-i='14'>—</td><td class='jsp' data-i='14'>—</td><td class='jst' data-i='14'>—</td><td class='err' data-i='14'>—</td></tr>
+<tr><td>16</td><td class='counts'>128 32 32 32 32 31 32 32 32 32</td><td>-0.0106617507159</td><td>-0.0122667533607</td><td>-0.143860687319</td><td class='jsb' data-i='15'>—</td><td class='jsp' data-i='15'>—</td><td class='jst' data-i='15'>—</td><td class='err' data-i='15'>—</td></tr>
+<tr><td>17</td><td class='counts'>128 32 32 32 32 32 31 32 32 32</td><td>-0.010692299291</td><td>-0.0122379717195</td><td>-0.144755818295</td><td class='jsb' data-i='16'>—</td><td class='jsp' data-i='16'>—</td><td class='jst' data-i='16'>—</td><td class='err' data-i='16'>—</td></tr>
+<tr><td>18</td><td class='counts'>128 32 32 32 32 32 32 31 32 32</td><td>-0.0106617732762</td><td>-0.0122690863662</td><td>-0.144687693957</td><td class='jsb' data-i='17'>—</td><td class='jsp' data-i='17'>—</td><td class='jst' data-i='17'>—</td><td class='err' data-i='17'>—</td></tr>
+<tr><td>19</td><td class='counts'>128 32 32 32 32 32 32 32 31 32</td><td>-0.0106292116325</td><td>-0.0122975095311</td><td>-0.14294203311</td><td class='jsb' data-i='18'>—</td><td class='jsp' data-i='18'>—</td><td class='jst' data-i='18'>—</td><td class='err' data-i='18'>—</td></tr>
+<tr><td>20</td><td class='counts'>128 32 32 32 32 32 32 32 32 31</td><td>-0.0106021932166</td><td>-0.0123258710821</td><td>-0.143170307814</td><td class='jsb' data-i='19'>—</td><td class='jsp' data-i='19'>—</td><td class='jst' data-i='19'>—</td><td class='err' data-i='19'>—</td></tr>
+<tr><td>21</td><td class='counts'>99 26 23 20 23 27 29 25 31 23</td><td>-0.00872262845409</td><td>-0.0142484702733</td><td>-0.141359309404</td><td class='jsb' data-i='20'>—</td><td class='jsp' data-i='20'>—</td><td class='jst' data-i='20'>—</td><td class='err' data-i='20'>—</td></tr>
+<tr><td>22</td><td class='counts'>18 2 4 3 3 5 2 2 3 6</td><td>-0.0107578162876</td><td>-0.0123438193906</td><td>-0.20549446963</td><td class='jsb' data-i='21'>—</td><td class='jsp' data-i='21'>—</td><td class='jst' data-i='21'>—</td><td class='err' data-i='21'>—</td></tr>
+<tr><td>23</td><td class='counts'>127 29 31 31 31 31 30 30 32 31</td><td>-0.0106962916155</td><td>-0.0122429360457</td><td>-0.147935533614</td><td class='jsb' data-i='22'>—</td><td class='jsp' data-i='22'>—</td><td class='jst' data-i='22'>—</td><td class='err' data-i='22'>—</td></tr>
+<tr><td>24</td><td class='counts'>68 11 10 13 15 10 19 17 13 16</td><td>-0.00984489077591</td><td>-0.0130779863191</td><td>-0.134533877329</td><td class='jsb' data-i='23'>—</td><td class='jsp' data-i='23'>—</td><td class='jst' data-i='23'>—</td><td class='err' data-i='23'>—</td></tr>
+<tr><td>25</td><td class='counts'>34 8 8 3 2 6 6 6 5 5</td><td>-0.0104584662834</td><td>-0.0125646264579</td><td>-0.175231748737</td><td class='jsb' data-i='24'>—</td><td class='jsp' data-i='24'>—</td><td class='jst' data-i='24'>—</td><td class='err' data-i='24'>—</td></tr>
+<tr><td>26</td><td class='counts'>9 3 0 3 2 2 1 2 3 1</td><td>-0.0112505079462</td><td>-0.0118722340461</td><td>-0.217337010815</td><td class='jsb' data-i='25'>—</td><td class='jsp' data-i='25'>—</td><td class='jst' data-i='25'>—</td><td class='err' data-i='25'>—</td></tr>
+<tr><td>27</td><td class='counts'>9 3 1 1 2 4 2 3 1 3</td><td>-0.00541639591783</td><td>-0.0176549876263</td><td>-0.146803187234</td><td class='jsb' data-i='26'>—</td><td class='jsp' data-i='26'>—</td><td class='jst' data-i='26'>—</td><td class='err' data-i='26'>—</td></tr>
+<tr><td>28</td><td class='counts'>115 30 29 27 30 28 30 25 28 29</td><td>-0.0109728902758</td><td>-0.0119551666602</td><td>-0.146503997015</td><td class='jsb' data-i='27'>—</td><td class='jsp' data-i='27'>—</td><td class='jst' data-i='27'>—</td><td class='err' data-i='27'>—</td></tr>
+<tr><td>29</td><td class='counts'>23 5 4 7 5 5 5 3 4 2</td><td>-0.0132417407372</td><td>-0.00966750732874</td><td>-0.160321737764</td><td class='jsb' data-i='28'>—</td><td class='jsp' data-i='28'>—</td><td class='jst' data-i='28'>—</td><td class='err' data-i='28'>—</td></tr>
+<tr><td>30</td><td class='counts'>29 4 8 4 6 6 4 6 4 7</td><td>-0.0120453086841</td><td>-0.0109228326964</td><td>-0.170225402727</td><td class='jsb' data-i='29'>—</td><td class='jsp' data-i='29'>—</td><td class='jst' data-i='29'>—</td><td class='err' data-i='29'>—</td></tr>
+<tr><td>31</td><td class='counts'>8 3 5 1 7 4 1 4 1 3</td><td>-0.0194705007481</td><td>-0.00304996793967</td><td>-0.0799190161323</td><td class='jsb' data-i='30'>—</td><td class='jsp' data-i='30'>—</td><td class='jst' data-i='30'>—</td><td class='err' data-i='30'>—</td></tr>
+<tr><td>32</td><td class='counts'>22 6 8 3 8 4 6 7 4 6</td><td>-0.0117817392898</td><td>-0.011087311602</td><td>-0.133072516626</td><td class='jsb' data-i='31'>—</td><td class='jsp' data-i='31'>—</td><td class='jst' data-i='31'>—</td><td class='err' data-i='31'>—</td></tr>
+<tr><td>33</td><td class='counts'>94 17 24 18 24 23 21 29 23 22</td><td>-0.00970123722939</td><td>-0.0132296020598</td><td>-0.136035725556</td><td class='jsb' data-i='32'>—</td><td class='jsp' data-i='32'>—</td><td class='jst' data-i='32'>—</td><td class='err' data-i='32'>—</td></tr>
+<tr><td>34</td><td class='counts'>45 14 12 8 13 17 11 13 12 12</td><td>-0.00916982646382</td><td>-0.0137846693297</td><td>-0.139556461714</td><td class='jsb' data-i='33'>—</td><td class='jsp' data-i='33'>—</td><td class='jst' data-i='33'>—</td><td class='err' data-i='33'>—</td></tr>
+<tr><td>35</td><td class='counts'>2 0 2 0 0 0 1 2 0 0</td><td>-0.00769841269841</td><td>-0.015873015873</td><td>-0.342857142857</td><td class='jsb' data-i='34'>—</td><td class='jsp' data-i='34'>—</td><td class='jst' data-i='34'>—</td><td class='err' data-i='34'>—</td></tr>
+<tr><td>36</td><td class='counts'>55 15 16 13 14 14 15 16 14 15</td><td>-0.00999562828675</td><td>-0.012933180144</td><td>-0.13797241376</td><td class='jsb' data-i='35'>—</td><td class='jsp' data-i='35'>—</td><td class='jst' data-i='35'>—</td><td class='err' data-i='35'>—</td></tr>
+<tr><td>37</td><td class='counts'>93 21 25 23 18 18 22 26 25 23</td><td>-0.0101845066477</td><td>-0.0127619939607</td><td>-0.145882273368</td><td class='jsb' data-i='36'>—</td><td class='jsp' data-i='36'>—</td><td class='jst' data-i='36'>—</td><td class='err' data-i='36'>—</td></tr>
+<tr><td>38</td><td class='counts'>44 13 9 14 14 12 14 11 8 11</td><td>-0.0113800626066</td><td>-0.0114754377323</td><td>-0.124701182401</td><td class='jsb' data-i='37'>—</td><td class='jsp' data-i='37'>—</td><td class='jst' data-i='37'>—</td><td class='err' data-i='37'>—</td></tr>
+<tr><td>39</td><td class='counts'>15 4 3 4 3 4 4 3 3 4</td><td>-0.00947716746606</td><td>-0.0135388353898</td><td>-0.163911509612</td><td class='jsb' data-i='38'>—</td><td class='jsp' data-i='38'>—</td><td class='jst' data-i='38'>—</td><td class='err' data-i='38'>—</td></tr>
+<tr><td>40</td><td class='counts'>8 3 0 2 2 1 2 3 2 6</td><td>-0.00926691507726</td><td>-0.0136896925977</td><td>-0.14117152962</td><td class='jsb' data-i='39'>—</td><td class='jsp' data-i='39'>—</td><td class='jst' data-i='39'>—</td><td class='err' data-i='39'>—</td></tr>
+<tr><td>41</td><td class='counts'>4 0 1 1 1 1 2 0 0 1</td><td>-0.00499098124098</td><td>-0.0180134680135</td><td>-0.119480519481</td><td class='jsb' data-i='40'>—</td><td class='jsp' data-i='40'>—</td><td class='jst' data-i='40'>—</td><td class='err' data-i='40'>—</td></tr>
+<tr><td>42</td><td class='counts'>10 1 2 2 2 5 4 2 1 3</td><td>-0.00234271177263</td><td>-0.0207870591074</td><td>-0.139633984851</td><td class='jsb' data-i='41'>—</td><td class='jsp' data-i='41'>—</td><td class='jst' data-i='41'>—</td><td class='err' data-i='41'>—</td></tr>
+<tr><td>43</td><td class='counts'>39 10 13 7 6 9 10 9 7 11</td><td>-0.00969688407872</td><td>-0.0132757269865</td><td>-0.150658440608</td><td class='jsb' data-i='42'>—</td><td class='jsp' data-i='42'>—</td><td class='jst' data-i='42'>—</td><td class='err' data-i='42'>—</td></tr>
+<tr><td>44</td><td class='counts'>6 0 1 2 0 0 0 2 2 0</td><td>-0.0127321289821</td><td>-0.0104377104377</td><td>-0.247202797203</td><td class='jsb' data-i='43'>—</td><td class='jsp' data-i='43'>—</td><td class='jst' data-i='43'>—</td><td class='err' data-i='43'>—</td></tr>
+<tr><td>45</td><td class='counts'>26 4 6 4 4 5 8 4 4 5</td><td>-0.0090160960097</td><td>-0.013979924848</td><td>-0.152748185128</td><td class='jsb' data-i='44'>—</td><td class='jsp' data-i='44'>—</td><td class='jst' data-i='44'>—</td><td class='err' data-i='44'>—</td></tr>
+<tr><td>46</td><td class='counts'>14 5 0 2 2 3 2 2 1 4</td><td>-0.0109163351802</td><td>-0.0122094556298</td><td>-0.215399590921</td><td class='jsb' data-i='45'>—</td><td class='jsp' data-i='45'>—</td><td class='jst' data-i='45'>—</td><td class='err' data-i='45'>—</td></tr>
+<tr><td>47</td><td class='counts'>2 1 1 1 1 1 2 0 0 1</td><td>-0.00645502645503</td><td>-0.0161375661376</td><td>0.0119047619048</td><td class='jsb' data-i='46'>—</td><td class='jsp' data-i='46'>—</td><td class='jst' data-i='46'>—</td><td class='err' data-i='46'>—</td></tr>
+<tr><td>48</td><td class='counts'>21 7 8 5 6 7 7 7 7 5</td><td>-0.00905534766422</td><td>-0.0138667121612</td><td>-0.127141127693</td><td class='jsb' data-i='47'>—</td><td class='jsp' data-i='47'>—</td><td class='jst' data-i='47'>—</td><td class='err' data-i='47'>—</td></tr>
+<tr><td>49</td><td class='counts'>45 11 10 8 9 11 11 11 11 14</td><td>-0.00918115623763</td><td>-0.0138124821746</td><td>-0.153397488839</td><td class='jsb' data-i='48'>—</td><td class='jsp' data-i='48'>—</td><td class='jst' data-i='48'>—</td><td class='err' data-i='48'>—</td></tr>
+<tr><td>50</td><td class='counts'>56 14 13 11 15 14 15 15 14 14</td><td>-0.00978886317884</td><td>-0.0131577292653</td><td>-0.142353716492</td><td class='jsb' data-i='49'>—</td><td class='jsp' data-i='49'>—</td><td class='jst' data-i='49'>—</td><td class='err' data-i='49'>—</td></tr>
+<tr><td>51</td><td class='counts'>41 7 9 4 9 8 8 7 5 8</td><td>-0.0115686077573</td><td>-0.0113894278525</td><td>-0.162387968847</td><td class='jsb' data-i='50'>—</td><td class='jsp' data-i='50'>—</td><td class='jst' data-i='50'>—</td><td class='err' data-i='50'>—</td></tr>
+<tr><td>52</td><td class='counts'>1 0 2 0 1 2 0 0 0 1</td><td>-0.0338492063492</td><td>0.0126984126984</td><td>0.271428571429</td><td class='jsb' data-i='51'>—</td><td class='jsp' data-i='51'>—</td><td class='jst' data-i='51'>—</td><td class='err' data-i='51'>—</td></tr>
+<tr><td>53</td><td class='counts'>9 2 2 2 4 2 1 3 1 3</td><td>-0.0142622527005</td><td>-0.00859106517152</td><td>-0.149874847375</td><td class='jsb' data-i='52'>—</td><td class='jsp' data-i='52'>—</td><td class='jst' data-i='52'>—</td><td class='err' data-i='52'>—</td></tr>
+<tr><td>54</td><td class='counts'>18 8 5 5 5 5 4 3 5 4</td><td>-0.0131288674346</td><td>-0.00979347538919</td><td>-0.163902138055</td><td class='jsb' data-i='53'>—</td><td class='jsp' data-i='53'>—</td><td class='jst' data-i='53'>—</td><td class='err' data-i='53'>—</td></tr>
+<tr><td>55</td><td class='counts'>44 10 6 13 11 14 13 10 6 10</td><td>-0.0096578096251</td><td>-0.0132558029025</td><td>-0.129598283814</td><td class='jsb' data-i='54'>—</td><td class='jsp' data-i='54'>—</td><td class='jst' data-i='54'>—</td><td class='err' data-i='54'>—</td></tr>
+<tr><td>56</td><td class='counts'>55 15 14 15 13 8 13 15 15 16</td><td>-0.0113950297142</td><td>-0.0115383914629</td><td>-0.152186100585</td><td class='jsb' data-i='55'>—</td><td class='jsp' data-i='55'>—</td><td class='jst' data-i='55'>—</td><td class='err' data-i='55'>—</td></tr>
+<tr><td>57</td><td class='counts'>54 16 16 13 15 13 18 14 16 14</td><td>-0.00992316624679</td><td>-0.0130005812632</td><td>-0.135543872244</td><td class='jsb' data-i='56'>—</td><td class='jsp' data-i='56'>—</td><td class='jst' data-i='56'>—</td><td class='err' data-i='56'>—</td></tr>
+<tr><td>58</td><td class='counts'>55 14 14 18 14 16 17 16 14 19</td><td>-0.00939518025849</td><td>-0.0135371248824</td><td>-0.133795726777</td><td class='jsb' data-i='57'>—</td><td class='jsp' data-i='57'>—</td><td class='jst' data-i='57'>—</td><td class='err' data-i='57'>—</td></tr>
+<tr><td>59</td><td class='counts'>27 8 7 6 7 4 7 5 8 7</td><td>-0.0118024540875</td><td>-0.0111684053865</td><td>-0.168993762137</td><td class='jsb' data-i='58'>—</td><td class='jsp' data-i='58'>—</td><td class='jst' data-i='58'>—</td><td class='err' data-i='58'>—</td></tr>
+<tr><td>60</td><td class='counts'>6 1 2 2 2 0 1 2 1 2</td><td>-0.0119773391813</td><td>-0.0110029976903</td><td>-0.17389429456</td><td class='jsb' data-i='59'>—</td><td class='jsp' data-i='59'>—</td><td class='jst' data-i='59'>—</td><td class='err' data-i='59'>—</td></tr>
+<tr><td>61</td><td class='counts'>126 32 32 32 32 31 32 32 31 29</td><td>-0.010747417246</td><td>-0.0121701167518</td><td>-0.140781188463</td><td class='jsb' data-i='60'>—</td><td class='jsp' data-i='60'>—</td><td class='jst' data-i='60'>—</td><td class='err' data-i='60'>—</td></tr>
+<tr><td>62</td><td class='counts'>30 6 8 8 8 8 8 8 7 7</td><td>-0.0102151870248</td><td>-0.0127144035943</td><td>-0.140222990518</td><td class='jsb' data-i='61'>—</td><td class='jsp' data-i='61'>—</td><td class='jst' data-i='61'>—</td><td class='err' data-i='61'>—</td></tr>
+<tr><td>63</td><td class='counts'>127 31 32 32 32 32 32 32 31 30</td><td>-0.01061556729</td><td>-0.012307088166</td><td>-0.141392170673</td><td class='jsb' data-i='62'>—</td><td class='jsp' data-i='62'>—</td><td class='jst' data-i='62'>—</td><td class='err' data-i='62'>—</td></tr>
+<tr><td>64</td><td class='counts'>64 13 16 12 16 13 14 17 21 21</td><td>-0.0100188314689</td><td>-0.0129516365718</td><td>-0.152803765496</td><td class='jsb' data-i='63'>—</td><td class='jsp' data-i='63'>—</td><td class='jst' data-i='63'>—</td><td class='err' data-i='63'>—</td></tr>
+<tr><td>65</td><td class='counts'>21 9 6 4 3 4 10 4 3 5</td><td>-0.00778612249042</td><td>-0.015117289186</td><td>-0.109172600837</td><td class='jsb' data-i='64'>—</td><td class='jsp' data-i='64'>—</td><td class='jst' data-i='64'>—</td><td class='err' data-i='64'>—</td></tr>
+<tr><td>66</td><td class='counts'>11 1 7 3 2 4 1 2 2 0</td><td>-0.0154532237399</td><td>-0.00720714213484</td><td>-0.0928674356789</td><td class='jsb' data-i='65'>—</td><td class='jsp' data-i='65'>—</td><td class='jst' data-i='65'>—</td><td class='err' data-i='65'>—</td></tr>
+<tr><td>67</td><td class='counts'>7 2 1 2 3 0 0 1 2 3</td><td>-0.0158277587351</td><td>-0.00723243975953</td><td>-0.236579500221</td><td class='jsb' data-i='66'>—</td><td class='jsp' data-i='66'>—</td><td class='jst' data-i='66'>—</td><td class='err' data-i='66'>—</td></tr>
+<tr><td>68</td><td class='counts'>23 3 1 5 2 6 5 4 5 3</td><td>-0.00644504473514</td><td>-0.0167044425899</td><td>-0.183475453709</td><td class='jsb' data-i='67'>—</td><td class='jsp' data-i='67'>—</td><td class='jst' data-i='67'>—</td><td class='err' data-i='67'>—</td></tr>
+<tr><td>69</td><td class='counts'>55 14 14 14 12 14 14 15 13 13</td><td>-0.00989152102432</td><td>-0.0130502061351</td><td>-0.141569922158</td><td class='jsb' data-i='68'>—</td><td class='jsp' data-i='68'>—</td><td class='jst' data-i='68'>—</td><td class='err' data-i='68'>—</td></tr>
+<tr><td>70</td><td class='counts'>10 0 3 1 2 2 3 2 2 1</td><td>-0.00850337223163</td><td>-0.0145851732808</td><td>-0.180609824958</td><td class='jsb' data-i='69'>—</td><td class='jsp' data-i='69'>—</td><td class='jst' data-i='69'>—</td><td class='err' data-i='69'>—</td></tr>
+<tr><td>71</td><td class='counts'>31 7 4 7 8 7 6 2 4 7</td><td>-0.0142663925442</td><td>-0.00867283628865</td><td>-0.180066853227</td><td class='jsb' data-i='70'>—</td><td class='jsp' data-i='70'>—</td><td class='jst' data-i='70'>—</td><td class='err' data-i='70'>—</td></tr>
+<tr><td>72</td><td class='counts'>48 11 9 12 13 11 11 10 12 11</td><td>-0.011315848417</td><td>-0.0116366771628</td><td>-0.158179114244</td><td class='jsb' data-i='71'>—</td><td class='jsp' data-i='71'>—</td><td class='jst' data-i='71'>—</td><td class='err' data-i='71'>—</td></tr>
+<tr><td>73</td><td class='counts'>14 9 6 4 5 7 3 6 4 5</td><td>-0.0114210521691</td><td>-0.0114343772074</td><td>-0.125045180682</td><td class='jsb' data-i='72'>—</td><td class='jsp' data-i='72'>—</td><td class='jst' data-i='72'>—</td><td class='err' data-i='72'>—</td></tr>
+<tr><td>74</td><td class='counts'>25 7 7 6 6 9 7 4 3 4</td><td>-0.0106775538279</td><td>-0.0121882017989</td><td>-0.12197820944</td><td class='jsb' data-i='73'>—</td><td class='jsp' data-i='73'>—</td><td class='jst' data-i='73'>—</td><td class='err' data-i='73'>—</td></tr>
+<tr><td>75</td><td class='counts'>55 11 19 11 15 11 17 14 9 21</td><td>-0.0105267132007</td><td>-0.0123732626216</td><td>-0.132631932422</td><td class='jsb' data-i='74'>—</td><td class='jsp' data-i='74'>—</td><td class='jst' data-i='74'>—</td><td class='err' data-i='74'>—</td></tr>
+<tr><td>76</td><td class='counts'>13 4 3 2 3 3 4 3 2 3</td><td>-0.00911980430402</td><td>-0.0138549625392</td><td>-0.146221400695</td><td class='jsb' data-i='75'>—</td><td class='jsp' data-i='75'>—</td><td class='jst' data-i='75'>—</td><td class='err' data-i='75'>—</td></tr>
+<tr><td>77</td><td class='counts'>30 6 8 7 6 5 8 7 8 8</td><td>-0.0102262660594</td><td>-0.0127514418235</td><td>-0.157211861422</td><td class='jsb' data-i='76'>—</td><td class='jsp' data-i='76'>—</td><td class='jst' data-i='76'>—</td><td class='err' data-i='76'>—</td></tr>
+<tr><td>78</td><td class='counts'>83 19 23 21 22 21 22 22 21 22</td><td>-0.0103953676983</td><td>-0.0125277416826</td><td>-0.139569701963</td><td class='jsb' data-i='77'>—</td><td class='jsp' data-i='77'>—</td><td class='jst' data-i='77'>—</td><td class='err' data-i='77'>—</td></tr>
+<tr><td>79</td><td class='counts'>101 26 28 23 25 27 24 26 26 21</td><td>-0.0105520489905</td><td>-0.012374715669</td><td>-0.142262836381</td><td class='jsb' data-i='78'>—</td><td class='jsp' data-i='78'>—</td><td class='jst' data-i='78'>—</td><td class='err' data-i='78'>—</td></tr>
+<tr><td>80</td><td class='counts'>14 7 4 5 6 3 7 5 7 6</td><td>-0.00871430231477</td><td>-0.0142193216694</td><td>-0.128130739295</td><td class='jsb' data-i='79'>—</td><td class='jsp' data-i='79'>—</td><td class='jst' data-i='79'>—</td><td class='err' data-i='79'>—</td></tr>
+<tr><td>81</td><td class='counts'>17 4 4 6 5 3 2 3 5 4</td><td>-0.0151766069393</td><td>-0.00775505436814</td><td>-0.185602581381</td><td class='jsb' data-i='80'>—</td><td class='jsp' data-i='80'>—</td><td class='jst' data-i='80'>—</td><td class='err' data-i='80'>—</td></tr>
+<tr><td>82</td><td class='counts'>17 6 5 1 4 5 1 5 3 2</td><td>-0.0122051578331</td><td>-0.0107601756678</td><td>-0.170678479322</td><td class='jsb' data-i='81'>—</td><td class='jsp' data-i='81'>—</td><td class='jst' data-i='81'>—</td><td class='err' data-i='81'>—</td></tr>
+<tr><td>83</td><td class='counts'>86 23 18 24 22 19 22 21 19 22</td><td>-0.0111508523048</td><td>-0.0117641635168</td><td>-0.143528224123</td><td class='jsb' data-i='82'>—</td><td class='jsp' data-i='82'>—</td><td class='jst' data-i='82'>—</td><td class='err' data-i='82'>—</td></tr>
+<tr><td>84</td><td class='counts'>39 6 10 8 7 12 12 6 8 13</td><td>-0.00754267692362</td><td>-0.0154947250308</td><td>-0.154012178305</td><td class='jsb' data-i='83'>—</td><td class='jsp' data-i='83'>—</td><td class='jst' data-i='83'>—</td><td class='err' data-i='83'>—</td></tr>
+<tr><td>85</td><td class='counts'>12 3 3 2 3 1 4 1 1 4</td><td>-0.0114394156262</td><td>-0.0115581855657</td><td>-0.175112758978</td><td class='jsb' data-i='84'>—</td><td class='jsp' data-i='84'>—</td><td class='jst' data-i='84'>—</td><td class='err' data-i='84'>—</td></tr>
+<tr><td>86</td><td class='counts'>9 3 2 0 2 4 4 2 1 3</td><td>-0.00378340561099</td><td>-0.0191497527589</td><td>-0.0835892383479</td><td class='jsb' data-i='85'>—</td><td class='jsp' data-i='85'>—</td><td class='jst' data-i='85'>—</td><td class='err' data-i='85'>—</td></tr>
+<tr><td>87</td><td class='counts'>14 2 3 3 4 3 4 4 3 2</td><td>-0.00966294453618</td><td>-0.0132862718549</td><td>-0.142141454112</td><td class='jsb' data-i='86'>—</td><td class='jsp' data-i='86'>—</td><td class='jst' data-i='86'>—</td><td class='err' data-i='86'>—</td></tr>
+<tr><td>88</td><td class='counts'>80 22 21 23 22 22 22 20 22 24</td><td>-0.0105290342965</td><td>-0.0123986861139</td><td>-0.142391172721</td><td class='jsb' data-i='87'>—</td><td class='jsp' data-i='87'>—</td><td class='jst' data-i='87'>—</td><td class='err' data-i='87'>—</td></tr>
+<tr><td>89</td><td class='counts'>10 2 1 1 0 2 1 1 1 4</td><td>-0.0122834754871</td><td>-0.0108685195642</td><td>-0.236901542394</td><td class='jsb' data-i='88'>—</td><td class='jsp' data-i='88'>—</td><td class='jst' data-i='88'>—</td><td class='err' data-i='88'>—</td></tr>
+<tr><td>90</td><td class='counts'>80 21 24 19 21 22 19 23 22 23</td><td>-0.0103053673649</td><td>-0.0126280824791</td><td>-0.142389201514</td><td class='jsb' data-i='89'>—</td><td class='jsp' data-i='89'>—</td><td class='jst' data-i='89'>—</td><td class='err' data-i='89'>—</td></tr>
+<tr><td>91</td><td class='counts'>13 5 3 3 4 2 2 4 3 3</td><td>-0.0128754657654</td><td>-0.0100820936187</td><td>-0.173982535696</td><td class='jsb' data-i='90'>—</td><td class='jsp' data-i='90'>—</td><td class='jst' data-i='90'>—</td><td class='err' data-i='90'>—</td></tr>
+<tr><td>92</td><td class='counts'>112 24 22 29 23 29 27 22 26 28</td><td>-0.0100857873647</td><td>-0.0128866283354</td><td>-0.154089997038</td><td class='jsb' data-i='91'>—</td><td class='jsp' data-i='91'>—</td><td class='jst' data-i='91'>—</td><td class='err' data-i='91'>—</td></tr>
+<tr><td>93</td><td class='counts'>24 8 2 4 8 4 9 6 4 4</td><td>-0.00978049423522</td><td>-0.0131024921179</td><td>-0.119952658059</td><td class='jsb' data-i='92'>—</td><td class='jsp' data-i='92'>—</td><td class='jst' data-i='92'>—</td><td class='err' data-i='92'>—</td></tr>
+<tr><td>94</td><td class='counts'>81 20 21 19 21 20 20 19 17 20</td><td>-0.0111094749102</td><td>-0.0118067411731</td><td>-0.14357711943</td><td class='jsb' data-i='93'>—</td><td class='jsp' data-i='93'>—</td><td class='jst' data-i='93'>—</td><td class='err' data-i='93'>—</td></tr>
+<tr><td>95</td><td class='counts'>14 3 5 4 4 5 3 7 5 5</td><td>-0.00775355105836</td><td>-0.015190319197</td><td>-0.123080419149</td><td class='jsb' data-i='94'>—</td><td class='jsp' data-i='94'>—</td><td class='jst' data-i='94'>—</td><td class='err' data-i='94'>—</td></tr>
+<tr><td>96</td><td class='counts'>6 2 0 1 1 0 1 1 0 2</td><td>-0.0113477263477</td><td>-0.0120731120731</td><td>-0.322843822844</td><td class='jsb' data-i='95'>—</td><td class='jsp' data-i='95'>—</td><td class='jst' data-i='95'>—</td><td class='err' data-i='95'>—</td></tr>
+<tr><td>97</td><td class='counts'>71 20 20 22 20 20 19 16 19 18</td><td>-0.0115134466874</td><td>-0.0113853175131</td><td>-0.141087254562</td><td class='jsb' data-i='96'>—</td><td class='jsp' data-i='96'>—</td><td class='jst' data-i='96'>—</td><td class='err' data-i='96'>—</td></tr>
+<tr><td>98</td><td class='counts'>46 16 15 14 12 13 10 13 15 11</td><td>-0.0114442857165</td><td>-0.0114735001958</td><td>-0.147141426694</td><td class='jsb' data-i='97'>—</td><td class='jsp' data-i='97'>—</td><td class='jst' data-i='97'>—</td><td class='err' data-i='97'>—</td></tr>
+<tr><td>99</td><td class='counts'>1 1 0 2 2 1 1 1 1 2</td><td>-0.0131015512266</td><td>-0.00960197210197</td><td>-0.0868506493506</td><td class='jsb' data-i='98'>—</td><td class='jsp' data-i='98'>—</td><td class='jst' data-i='98'>—</td><td class='err' data-i='98'>—</td></tr>
+<tr><td>100</td><td class='counts'>75 22 10 16 15 15 18 16 14 13</td><td>-0.0106619137702</td><td>-0.0122808938388</td><td>-0.148882694693</td><td class='jsb' data-i='99'>—</td><td class='jsp' data-i='99'>—</td><td class='jst' data-i='99'>—</td><td class='err' data-i='99'>—</td></tr>
+<tr><td>101</td><td class='counts'>87 17 23 14 22 20 19 19 19 20</td><td>-0.0109965029892</td><td>-0.0119464149583</td><td>-0.151932726458</td><td class='jsb' data-i='100'>—</td><td class='jsp' data-i='100'>—</td><td class='jst' data-i='100'>—</td><td class='err' data-i='100'>—</td></tr>
+<tr><td>102</td><td class='counts'>81 14 13 22 16 21 23 16 20 20</td><td>-0.00885478999199</td><td>-0.0141357533369</td><td>-0.149373818363</td><td class='jsb' data-i='101'>—</td><td class='jsp' data-i='101'>—</td><td class='jst' data-i='101'>—</td><td class='err' data-i='101'>—</td></tr>
+<tr><td>103</td><td class='counts'>51 11 14 13 11 9 10 13 9 10</td><td>-0.0121738709386</td><td>-0.0107260373505</td><td>-0.147432647908</td><td class='jsb' data-i='102'>—</td><td class='jsp' data-i='102'>—</td><td class='jst' data-i='102'>—</td><td class='err' data-i='102'>—</td></tr>
+<tr><td>104</td><td class='counts'>30 8 7 5 8 7 8 7 8 8</td><td>-0.00995222433475</td><td>-0.013026483006</td><td>-0.155096295608</td><td class='jsb' data-i='103'>—</td><td class='jsp' data-i='103'>—</td><td class='jst' data-i='103'>—</td><td class='err' data-i='103'>—</td></tr>
+<tr><td>105</td><td class='counts'>116 30 30 31 29 29 30 28 31 29</td><td>-0.0106799520479</td><td>-0.0122495316474</td><td>-0.144368345465</td><td class='jsb' data-i='104'>—</td><td class='jsp' data-i='104'>—</td><td class='jst' data-i='104'>—</td><td class='err' data-i='104'>—</td></tr>
+<tr><td>106</td><td class='counts'>49 12 10 10 9 12 14 11 9 13</td><td>-0.0089321297885</td><td>-0.0140392794126</td><td>-0.143353797666</td><td class='jsb' data-i='105'>—</td><td class='jsp' data-i='105'>—</td><td class='jst' data-i='105'>—</td><td class='err' data-i='105'>—</td></tr>
+<tr><td>107</td><td class='counts'>6 0 0 1 1 1 1 1 0 0</td><td>-0.0027867965368</td><td>-0.0214285714286</td><td>-0.524675324675</td><td class='jsb' data-i='106'>—</td><td class='jsp' data-i='106'>—</td><td class='jst' data-i='106'>—</td><td class='err' data-i='106'>—</td></tr>
+<tr><td>108</td><td class='counts'>51 15 11 12 11 12 8 10 13 12</td><td>-0.0122357695332</td><td>-0.0107402621164</td><td>-0.174709034804</td><td class='jsb' data-i='107'>—</td><td class='jsp' data-i='107'>—</td><td class='jst' data-i='107'>—</td><td class='err' data-i='107'>—</td></tr>
+<tr><td>109</td><td class='counts'>15 3 4 4 3 3 4 4 4 4</td><td>-0.00944482839604</td><td>-0.0135562177578</td><td>-0.158370655548</td><td class='jsb' data-i='108'>—</td><td class='jsp' data-i='108'>—</td><td class='jst' data-i='108'>—</td><td class='err' data-i='108'>—</td></tr>
+<tr><td>110</td><td class='counts'>111 27 31 30 30 27 27 28 26 29</td><td>-0.0114146190878</td><td>-0.0114873139807</td><td>-0.141310078832</td><td class='jsb' data-i='109'>—</td><td class='jsp' data-i='109'>—</td><td class='jst' data-i='109'>—</td><td class='err' data-i='109'>—</td></tr>
+<tr><td>111</td><td class='counts'>50 13 15 15 13 15 16 16 13 7</td><td>-0.00976704531149</td><td>-0.0131014630373</td><td>-0.114749838211</td><td class='jsb' data-i='110'>—</td><td class='jsp' data-i='110'>—</td><td class='jst' data-i='110'>—</td><td class='err' data-i='110'>—</td></tr>
+<tr><td>112</td><td class='counts'>50 13 11 12 15 13 15 14 12 7</td><td>-0.0104341765591</td><td>-0.0124456808193</td><td>-0.124737528849</td><td class='jsb' data-i='111'>—</td><td class='jsp' data-i='111'>—</td><td class='jst' data-i='111'>—</td><td class='err' data-i='111'>—</td></tr>
+<tr><td>113</td><td class='counts'>34 5 6 5 7 9 8 6 8 9</td><td>-0.00842969367409</td><td>-0.014630367857</td><td>-0.169948840494</td><td class='jsb' data-i='112'>—</td><td class='jsp' data-i='112'>—</td><td class='jst' data-i='112'>—</td><td class='err' data-i='112'>—</td></tr>
+<tr><td>114</td><td class='counts'>31 6 9 9 8 6 8 7 6 4</td><td>-0.0123356103113</td><td>-0.010521388758</td><td>-0.133827166138</td><td class='jsb' data-i='113'>—</td><td class='jsp' data-i='113'>—</td><td class='jst' data-i='113'>—</td><td class='err' data-i='113'>—</td></tr>
+<tr><td>115</td><td class='counts'>63 16 14 15 15 16 16 16 14 16</td><td>-0.0100942785308</td><td>-0.0128495890996</td><td>-0.144146045051</td><td class='jsb' data-i='114'>—</td><td class='jsp' data-i='114'>—</td><td class='jst' data-i='114'>—</td><td class='err' data-i='114'>—</td></tr>
+<tr><td>116</td><td class='counts'>95 22 24 24 24 24 24 23 23 22</td><td>-0.0106621020297</td><td>-0.0122632901688</td><td>-0.142771579944</td><td class='jsb' data-i='115'>—</td><td class='jsp' data-i='115'>—</td><td class='jst' data-i='115'>—</td><td class='err' data-i='115'>—</td></tr>
+<tr><td>117</td><td class='counts'>16 3 5 3 3 8 3 3 5 6</td><td>-0.0059570490279</td><td>-0.0171699853291</td><td>-0.171202500545</td><td class='jsb' data-i='116'>—</td><td class='jsp' data-i='116'>—</td><td class='jst' data-i='116'>—</td><td class='err' data-i='116'>—</td></tr>
+<tr><td>118</td><td class='counts'>18 2 2 3 5 3 1 6 7 4</td><td>-0.00961857228244</td><td>-0.0133721481192</td><td>-0.156310011516</td><td class='jsb' data-i='117'>—</td><td class='jsp' data-i='117'>—</td><td class='jst' data-i='117'>—</td><td class='err' data-i='117'>—</td></tr>
+<tr><td>119</td><td class='counts'>7 0 0 1 1 0 1 1 1 2</td><td>-0.0142920967921</td><td>-0.00921670921671</td><td>-0.38021978022</td><td class='jsb' data-i='118'>—</td><td class='jsp' data-i='118'>—</td><td class='jst' data-i='118'>—</td><td class='err' data-i='118'>—</td></tr>
+<tr><td>120</td><td class='counts'>5 2 3 1 3 3 2 2 2 0</td><td>-0.0129914184891</td><td>-0.00967774068461</td><td>-0.0737976363834</td><td class='jsb' data-i='119'>—</td><td class='jsp' data-i='119'>—</td><td class='jst' data-i='119'>—</td><td class='err' data-i='119'>—</td></tr>
+<tr><td>121</td><td class='counts'>14 2 4 4 1 1 2 2 5 3</td><td>-0.0135865567832</td><td>-0.00950134727225</td><td>-0.226133334492</td><td class='jsb' data-i='120'>—</td><td class='jsp' data-i='120'>—</td><td class='jst' data-i='120'>—</td><td class='err' data-i='120'>—</td></tr>
+<tr><td>122</td><td class='counts'>34 13 10 10 8 11 13 9 11 6</td><td>-0.00891691379072</td><td>-0.0139940564454</td><td>-0.122002776986</td><td class='jsb' data-i='121'>—</td><td class='jsp' data-i='121'>—</td><td class='jst' data-i='121'>—</td><td class='err' data-i='121'>—</td></tr>
+<tr><td>123</td><td class='counts'>8 4 3 5 3 3 4 4 4 2</td><td>-0.00942414855573</td><td>-0.013418733945</td><td>-0.102669094774</td><td class='jsb' data-i='122'>—</td><td class='jsp' data-i='122'>—</td><td class='jst' data-i='122'>—</td><td class='err' data-i='122'>—</td></tr>
+<tr><td>124</td><td class='counts'>1 0 1 1 0 0 0 3 1 2</td><td>0.00435185185185</td><td>-0.027380952381</td><td>-0.0440476190476</td><td class='jsb' data-i='123'>—</td><td class='jsp' data-i='123'>—</td><td class='jst' data-i='123'>—</td><td class='err' data-i='123'>—</td></tr>
+<tr><td>125</td><td class='counts'>26 6 7 6 6 6 7 7 8 6</td><td>-0.00941878830126</td><td>-0.0135593350759</td><td>-0.150090400087</td><td class='jsb' data-i='124'>—</td><td class='jsp' data-i='124'>—</td><td class='jst' data-i='124'>—</td><td class='err' data-i='124'>—</td></tr>
+<tr><td>126</td><td class='counts'>25 6 9 7 8 7 6 7 5 5</td><td>-0.0125414685832</td><td>-0.010289518406</td><td>-0.12654965047</td><td class='jsb' data-i='125'>—</td><td class='jsp' data-i='125'>—</td><td class='jst' data-i='125'>—</td><td class='err' data-i='125'>—</td></tr>
+<tr><td>127</td><td class='counts'>34 8 7 6 8 9 8 7 10 3</td><td>-0.00987899300563</td><td>-0.0130970816943</td><td>-0.15351315672</td><td class='jsb' data-i='126'>—</td><td class='jsp' data-i='126'>—</td><td class='jst' data-i='126'>—</td><td class='err' data-i='126'>—</td></tr>
+<tr><td>128</td><td class='counts'>9 4 4 2 4 3 2 3 2 1</td><td>-0.0145943337054</td><td>-0.00814482338929</td><td>-0.1127931436</td><td class='jsb' data-i='127'>—</td><td class='jsp' data-i='127'>—</td><td class='jst' data-i='127'>—</td><td class='err' data-i='127'>—</td></tr>
+<tr><td>129</td><td class='counts'>6 2 2 2 2 2 3 1 2 1</td><td>-0.00935326898714</td><td>-0.0135201860602</td><td>-0.11276214251</td><td class='jsb' data-i='128'>—</td><td class='jsp' data-i='128'>—</td><td class='jst' data-i='128'>—</td><td class='err' data-i='128'>—</td></tr>
+<tr><td>130</td><td class='counts'>105 24 21 27 25 19 23 24 25 22</td><td>-0.0116639600016</td><td>-0.0112628786656</td><td>-0.152296012216</td><td class='jsb' data-i='129'>—</td><td class='jsp' data-i='129'>—</td><td class='jst' data-i='129'>—</td><td class='err' data-i='129'>—</td></tr>
+<tr><td>131</td><td class='counts'>8 1 2 1 2 2 1 1 2 2</td><td>-0.0117125962559</td><td>-0.0114480348226</td><td>-0.234794874888</td><td class='jsb' data-i='130'>—</td><td class='jsp' data-i='130'>—</td><td class='jst' data-i='130'>—</td><td class='err' data-i='130'>—</td></tr>
+<tr><td>132</td><td class='counts'>7 2 1 2 2 1 0 3 0 2</td><td>-0.0141453961702</td><td>-0.0087123036349</td><td>-0.15036119711</td><td class='jsb' data-i='131'>—</td><td class='jsp' data-i='131'>—</td><td class='jst' data-i='131'>—</td><td class='err' data-i='131'>—</td></tr>
+<tr><td>133</td><td class='counts'>85 21 24 21 22 23 21 20 21 21</td><td>-0.0108716440705</td><td>-0.0120531174809</td><td>-0.144436101169</td><td class='jsb' data-i='132'>—</td><td class='jsp' data-i='132'>—</td><td class='jst' data-i='132'>—</td><td class='err' data-i='132'>—</td></tr>
+<tr><td>134</td><td class='counts'>19 1 1 3 4 3 4 2 6 5</td><td>-0.0093084671093</td><td>-0.0138255393648</td><td>-0.203812476409</td><td class='jsb' data-i='133'>—</td><td class='jsp' data-i='133'>—</td><td class='jst' data-i='133'>—</td><td class='err' data-i='133'>—</td></tr>
+<tr><td>135</td><td class='counts'>26 8 7 7 4 5 7 7 8 6</td><td>-0.00960248486437</td><td>-0.0133857389888</td><td>-0.155288936256</td><td class='jsb' data-i='134'>—</td><td class='jsp' data-i='134'>—</td><td class='jst' data-i='134'>—</td><td class='err' data-i='134'>—</td></tr>
+<tr><td>136</td><td class='counts'>13 4 4 4 4 4 4 4 3 4</td><td>-0.0101132348918</td><td>-0.0127950311076</td><td>-0.131820479824</td><td class='jsb' data-i='135'>—</td><td class='jsp' data-i='135'>—</td><td class='jst' data-i='135'>—</td><td class='err' data-i='135'>—</td></tr>
+<tr><td>137</td><td class='counts'>99 28 26 22 25 26 23 26 26 24</td><td>-0.0105722185577</td><td>-0.0123644867494</td><td>-0.145933529825</td><td class='jsb' data-i='136'>—</td><td class='jsp' data-i='136'>—</td><td class='jst' data-i='136'>—</td><td class='err' data-i='136'>—</td></tr>
+<tr><td>138</td><td class='counts'>23 6 5 6 7 7 7 5 7 5</td><td>-0.00993976273536</td><td>-0.0130182357724</td><td>-0.147715340837</td><td class='jsb' data-i='137'>—</td><td class='jsp' data-i='137'>—</td><td class='jst' data-i='137'>—</td><td class='err' data-i='137'>—</td></tr>
+<tr><td>139</td><td class='counts'>13 4 4 4 2 1 3 2 2 3</td><td>-0.0129930706711</td><td>-0.0100201363359</td><td>-0.194573295502</td><td class='jsb' data-i='138'>—</td><td class='jsp' data-i='138'>—</td><td class='jst' data-i='138'>—</td><td class='err' data-i='138'>—</td></tr>
+<tr><td>140</td><td class='counts'>41 9 13 9 13 11 11 13 11 11</td><td>-0.0102293929482</td><td>-0.0126795973998</td><td>-0.133120148682</td><td class='jsb' data-i='139'>—</td><td class='jsp' data-i='139'>—</td><td class='jst' data-i='139'>—</td><td class='err' data-i='139'>—</td></tr>
+<tr><td>141</td><td class='counts'>15 4 4 4 4 4 4 4 4 4</td><td>-0.00995860163368</td><td>-0.0130089408566</td><td>-0.151234828807</td><td class='jsb' data-i='140'>—</td><td class='jsp' data-i='140'>—</td><td class='jst' data-i='140'>—</td><td class='err' data-i='140'>—</td></tr>
+<tr><td>142</td><td class='counts'>38 8 10 12 12 7 10 8 8 7</td><td>-0.0132998633111</td><td>-0.00953887710351</td><td>-0.136096655336</td><td class='jsb' data-i='141'>—</td><td class='jsp' data-i='141'>—</td><td class='jst' data-i='141'>—</td><td class='err' data-i='141'>—</td></tr>
+<tr><td>143</td><td class='counts'>38 13 9 10 9 12 11 10 11 13</td><td>-0.00901046080452</td><td>-0.0139647105776</td><td>-0.145379302378</td><td class='jsb' data-i='142'>—</td><td class='jsp' data-i='142'>—</td><td class='jst' data-i='142'>—</td><td class='err' data-i='142'>—</td></tr>
+<tr><td>144</td><td class='counts'>22 2 6 3 3 5 4 2 4 2</td><td>-0.0103844233751</td><td>-0.0126925187104</td><td>-0.193466482384</td><td class='jsb' data-i='143'>—</td><td class='jsp' data-i='143'>—</td><td class='jst' data-i='143'>—</td><td class='err' data-i='143'>—</td></tr>
+<tr><td>145</td><td class='counts'>20 6 3 5 4 4 4 5 3 4</td><td>-0.0110879923945</td><td>-0.0118856909047</td><td>-0.163554769546</td><td class='jsb' data-i='144'>—</td><td class='jsp' data-i='144'>—</td><td class='jst' data-i='144'>—</td><td class='err' data-i='144'>—</td></tr>
+<tr><td>146</td><td class='counts'>10 3 1 2 1 1 2 1 1 1</td><td>-0.0115895304797</td><td>-0.0116297000736</td><td>-0.254255698535</td><td class='jsb' data-i='145'>—</td><td class='jsp' data-i='145'>—</td><td class='jst' data-i='145'>—</td><td class='err' data-i='145'>—</td></tr>
+<tr><td>147</td><td class='counts'>57 16 14 16 16 12 12 16 12 12</td><td>-0.0123974787136</td><td>-0.0104781190239</td><td>-0.140912114268</td><td class='jsb' data-i='146'>—</td><td class='jsp' data-i='146'>—</td><td class='jst' data-i='146'>—</td><td class='err' data-i='146'>—</td></tr>
+<tr><td>148</td><td class='counts'>94 24 24 24 24 24 24 24 24 24</td><td>-0.0105085614922</td><td>-0.0124213426793</td><td>-0.142973417634</td><td class='jsb' data-i='147'>—</td><td class='jsp' data-i='147'>—</td><td class='jst' data-i='147'>—</td><td class='err' data-i='147'>—</td></tr>
+<tr><td>149</td><td class='counts'>10 2 4 1 1 3 1 3 2 3</td><td>-0.00883274856263</td><td>-0.0142066813561</td><td>-0.166334638542</td><td class='jsb' data-i='148'>—</td><td class='jsp' data-i='148'>—</td><td class='jst' data-i='148'>—</td><td class='err' data-i='148'>—</td></tr>
+<tr><td>150</td><td class='counts'>11 3 8 3 4 4 1 4 4 6</td><td>-0.0132163472285</td><td>-0.00964404159994</td><td>-0.142943603853</td><td class='jsb' data-i='149'>—</td><td class='jsp' data-i='149'>—</td><td class='jst' data-i='149'>—</td><td class='err' data-i='149'>—</td></tr>
+<tr><td>151</td><td class='counts'>15 3 5 3 5 4 5 2 6 7</td><td>-0.00951878842304</td><td>-0.013494962718</td><td>-0.16349574633</td><td class='jsb' data-i='150'>—</td><td class='jsp' data-i='150'>—</td><td class='jst' data-i='150'>—</td><td class='err' data-i='150'>—</td></tr>
+<tr><td>152</td><td class='counts'>62 12 17 13 20 14 15 12 11 13</td><td>-0.0129595298972</td><td>-0.00990232593242</td><td>-0.141147165261</td><td class='jsb' data-i='151'>—</td><td class='jsp' data-i='151'>—</td><td class='jst' data-i='151'>—</td><td class='err' data-i='151'>—</td></tr>
+<tr><td>153</td><td class='counts'>58 17 20 15 14 21 15 17 17 14</td><td>-0.00943044169746</td><td>-0.0135020422671</td><td>-0.134175846827</td><td class='jsb' data-i='152'>—</td><td class='jsp' data-i='152'>—</td><td class='jst' data-i='152'>—</td><td class='err' data-i='152'>—</td></tr>
+<tr><td>154</td><td class='counts'>6 1 1 2 3 3 0 2 3 2</td><td>-0.0101870453472</td><td>-0.0128062800832</td><td>-0.162340634194</td><td class='jsb' data-i='153'>—</td><td class='jsp' data-i='153'>—</td><td class='jst' data-i='153'>—</td><td class='err' data-i='153'>—</td></tr>
+<tr><td>155</td><td class='counts'>53 9 12 10 12 12 13 14 7 15</td><td>-0.00989429846026</td><td>-0.0130272240992</td><td>-0.134503104518</td><td class='jsb' data-i='154'>—</td><td class='jsp' data-i='154'>—</td><td class='jst' data-i='154'>—</td><td class='err' data-i='154'>—</td></tr>
+<tr><td>156</td><td class='counts'>60 14 15 15 15 15 16 15 14 16</td><td>-0.0102350916156</td><td>-0.0127015420419</td><td>-0.142874238342</td><td class='jsb' data-i='155'>—</td><td class='jsp' data-i='155'>—</td><td class='jst' data-i='155'>—</td><td class='err' data-i='155'>—</td></tr>
+<tr><td>157</td><td class='counts'>12 1 2 2 2 2 4 0 4 1</td><td>-0.0103488124477</td><td>-0.0126226264157</td><td>-0.15611435308</td><td class='jsb' data-i='156'>—</td><td class='jsp' data-i='156'>—</td><td class='jst' data-i='156'>—</td><td class='err' data-i='156'>—</td></tr>
+<tr><td>158</td><td class='counts'>48 10 10 13 10 13 16 13 15 9</td><td>-0.00790723403197</td><td>-0.0150619963516</td><td>-0.133364970929</td><td class='jsb' data-i='157'>—</td><td class='jsp' data-i='157'>—</td><td class='jst' data-i='157'>—</td><td class='err' data-i='157'>—</td></tr>
+<tr><td>159</td><td class='counts'>9 1 3 4 3 3 3 1 4 4</td><td>-0.0102979599464</td><td>-0.0126830072205</td><td>-0.159001115109</td><td class='jsb' data-i='158'>—</td><td class='jsp' data-i='158'>—</td><td class='jst' data-i='158'>—</td><td class='err' data-i='158'>—</td></tr>
+<tr><td>160</td><td class='counts'>34 8 5 14 8 11 7 12 8 11</td><td>-0.00972268301719</td><td>-0.0132177677195</td><td>-0.139602355736</td><td class='jsb' data-i='159'>—</td><td class='jsp' data-i='159'>—</td><td class='jst' data-i='159'>—</td><td class='err' data-i='159'>—</td></tr>
+<tr><td>161</td><td class='counts'>44 10 8 13 8 9 8 11 11 5</td><td>-0.0111218197453</td><td>-0.0118250153832</td><td>-0.154435507798</td><td class='jsb' data-i='160'>—</td><td class='jsp' data-i='160'>—</td><td class='jst' data-i='160'>—</td><td class='err' data-i='160'>—</td></tr>
+<tr><td>162</td><td class='counts'>5 1 2 1 1 0 3 0 2 2</td><td>-0.00795322936867</td><td>-0.0151525353731</td><td>-0.181702488688</td><td class='jsb' data-i='161'>—</td><td class='jsp' data-i='161'>—</td><td class='jst' data-i='161'>—</td><td class='err' data-i='161'>—</td></tr>
+<tr><td>163</td><td class='counts'>62 17 17 15 12 11 22 12 19 19</td><td>-0.00952323051863</td><td>-0.0134386765186</td><td>-0.145338444746</td><td class='jsb' data-i='162'>—</td><td class='jsp' data-i='162'>—</td><td class='jst' data-i='162'>—</td><td class='err' data-i='162'>—</td></tr>
+<tr><td>164</td><td class='counts'>19 3 4 6 5 3 8 8 3 3</td><td>-0.00869135365753</td><td>-0.0140890504568</td><td>-0.0741440270562</td><td class='jsb' data-i='163'>—</td><td class='jsp' data-i='163'>—</td><td class='jst' data-i='163'>—</td><td class='err' data-i='163'>—</td></tr>
+<tr><td>165</td><td class='counts'>35 7 14 9 12 6 13 16 14 4</td><td>-0.00898265806862</td><td>-0.0138837437872</td><td>-0.106950974015</td><td class='jsb' data-i='164'>—</td><td class='jsp' data-i='164'>—</td><td class='jst' data-i='164'>—</td><td class='err' data-i='164'>—</td></tr>
+<tr><td>166</td><td class='counts'>43 13 13 10 11 12 13 12 14 13</td><td>-0.00922453620573</td><td>-0.0137335221952</td><td>-0.141299324569</td><td class='jsb' data-i='165'>—</td><td class='jsp' data-i='165'>—</td><td class='jst' data-i='165'>—</td><td class='err' data-i='165'>—</td></tr>
+<tr><td>167</td><td class='counts'>42 14 7 11 13 15 12 15 12 13</td><td>-0.00845724598718</td><td>-0.014500054553</td><td>-0.134127703481</td><td class='jsb' data-i='166'>—</td><td class='jsp' data-i='166'>—</td><td class='jst' data-i='166'>—</td><td class='err' data-i='166'>—</td></tr>
+<tr><td>168</td><td class='counts'>11 3 2 2 4 3 0 3 3 3</td><td>-0.014237035382</td><td>-0.00874004968219</td><td>-0.193090175953</td><td class='jsb' data-i='167'>—</td><td class='jsp' data-i='167'>—</td><td class='jst' data-i='167'>—</td><td class='err' data-i='167'>—</td></tr>
+<tr><td>169</td><td class='counts'>73 17 19 17 16 19 16 15 19 21</td><td>-0.0105635936314</td><td>-0.0124112139068</td><td>-0.15922978858</td><td class='jsb' data-i='168'>—</td><td class='jsp' data-i='168'>—</td><td class='jst' data-i='168'>—</td><td class='err' data-i='168'>—</td></tr>
+<tr><td>170</td><td class='counts'>22 1 2 5 1 1 5 3 5 3</td><td>-0.0135590854882</td><td>-0.00937202585776</td><td>-0.170851851834</td><td class='jsb' data-i='169'>—</td><td class='jsp' data-i='169'>—</td><td class='jst' data-i='169'>—</td><td class='err' data-i='169'>—</td></tr>
+<tr><td>171</td><td class='counts'>31 1 11 8 8 9 5 7 8 5</td><td>-0.0114486412523</td><td>-0.0114649261296</td><td>-0.14569992231</td><td class='jsb' data-i='170'>—</td><td class='jsp' data-i='170'>—</td><td class='jst' data-i='170'>—</td><td class='err' data-i='170'>—</td></tr>
+<tr><td>172</td><td class='counts'>34 5 5 8 8 8 6 9 8 8</td><td>-0.0098714087995</td><td>-0.0131241922205</td><td>-0.160298637218</td><td class='jsb' data-i='171'>—</td><td class='jsp' data-i='171'>—</td><td class='jst' data-i='171'>—</td><td class='err' data-i='171'>—</td></tr>
+<tr><td>173</td><td class='counts'>8 0 3 1 0 1 1 1 0 2</td><td>-0.0108514239029</td><td>-0.0124820440997</td><td>-0.287710084034</td><td class='jsb' data-i='172'>—</td><td class='jsp' data-i='172'>—</td><td class='jst' data-i='172'>—</td><td class='err' data-i='172'>—</td></tr>
+<tr><td>174</td><td class='counts'>92 25 17 16 21 22 16 24 21 21</td><td>-0.0106710712838</td><td>-0.0122933023709</td><td>-0.15653479435</td><td class='jsb' data-i='173'>—</td><td class='jsp' data-i='173'>—</td><td class='jst' data-i='173'>—</td><td class='err' data-i='173'>—</td></tr>
+<tr><td>175</td><td class='counts'>51 12 14 14 13 12 12 13 12 12</td><td>-0.0112995774229</td><td>-0.0116151424441</td><td>-0.144762870137</td><td class='jsb' data-i='174'>—</td><td class='jsp' data-i='174'>—</td><td class='jst' data-i='174'>—</td><td class='err' data-i='174'>—</td></tr>
+<tr><td>176</td><td class='counts'>7 0 1 1 5 1 1 0 0 1</td><td>-0.0344412572721</td><td>0.0119653630683</td><td>-0.199010180995</td><td class='jsb' data-i='175'>—</td><td class='jsp' data-i='175'>—</td><td class='jst' data-i='175'>—</td><td class='err' data-i='175'>—</td></tr>
+<tr><td>177</td><td class='counts'>96 19 24 26 25 25 21 23 25 26</td><td>-0.0109142466507</td><td>-0.012024016454</td><td>-0.14955856961</td><td class='jsb' data-i='176'>—</td><td class='jsp' data-i='176'>—</td><td class='jst' data-i='176'>—</td><td class='err' data-i='176'>—</td></tr>
+<tr><td>178</td><td class='counts'>35 10 9 8 10 6 12 5 10 5</td><td>-0.0116005000835</td><td>-0.0112951141662</td><td>-0.140765102388</td><td class='jsb' data-i='177'>—</td><td class='jsp' data-i='177'>—</td><td class='jst' data-i='177'>—</td><td class='err' data-i='177'>—</td></tr>
+<tr><td>179</td><td class='counts'>9 2 3 1 1 2 2 3 5 4</td><td>-0.0079066583633</td><td>-0.0150591768141</td><td>-0.13216807255</td><td class='jsb' data-i='178'>—</td><td class='jsp' data-i='178'>—</td><td class='jst' data-i='178'>—</td><td class='err' data-i='178'>—</td></tr>
+<tr><td>180</td><td class='counts'>55 15 12 14 14 12 18 13 10 15</td><td>-0.0101948749996</td><td>-0.0127107319563</td><td>-0.131621916489</td><td class='jsb' data-i='179'>—</td><td class='jsp' data-i='179'>—</td><td class='jst' data-i='179'>—</td><td class='err' data-i='179'>—</td></tr>
+<tr><td>181</td><td class='counts'>109 23 28 26 22 29 26 25 29 27</td><td>-0.00965185115323</td><td>-0.0133213643278</td><td>-0.150465294231</td><td class='jsb' data-i='180'>—</td><td class='jsp' data-i='180'>—</td><td class='jst' data-i='180'>—</td><td class='err' data-i='180'>—</td></tr>
+<tr><td>182</td><td class='counts'>17 2 2 3 1 3 3 2 2 2</td><td>-0.00973809705427</td><td>-0.0134559406618</td><td>-0.228750111838</td><td class='jsb' data-i='181'>—</td><td class='jsp' data-i='181'>—</td><td class='jst' data-i='181'>—</td><td class='err' data-i='181'>—</td></tr>
+<tr><td>183</td><td class='counts'>12 4 4 4 4 4 4 4 3 3</td><td>-0.0103847489621</td><td>-0.0124819346058</td><td>-0.119668673004</td><td class='jsb' data-i='182'>—</td><td class='jsp' data-i='182'>—</td><td class='jst' data-i='182'>—</td><td class='err' data-i='182'>—</td></tr>
+<tr><td>184</td><td class='counts'>12 1 2 0 4 3 0 2 0 2</td><td>-0.0215682433509</td><td>-0.00114894767069</td><td>-0.167848238718</td><td class='jsb' data-i='183'>—</td><td class='jsp' data-i='183'>—</td><td class='jst' data-i='183'>—</td><td class='err' data-i='183'>—</td></tr>
+<tr><td>185</td><td class='counts'>52 11 15 12 14 14 15 14 19 11</td><td>-0.00916903116921</td><td>-0.0137903511574</td><td>-0.141264477161</td><td class='jsb' data-i='184'>—</td><td class='jsp' data-i='184'>—</td><td class='jst' data-i='184'>—</td><td class='err' data-i='184'>—</td></tr>
+<tr><td>186</td><td class='counts'>5 2 2 2 0 0 0 0 0 2</td><td>-0.0206947681948</td><td>-0.00180005180005</td><td>-0.0819347319347</td><td class='jsb' data-i='185'>—</td><td class='jsp' data-i='185'>—</td><td class='jst' data-i='185'>—</td><td class='err' data-i='185'>—</td></tr>
+<tr><td>187</td><td class='counts'>90 26 22 20 25 25 21 19 22 20</td><td>-0.0114605734389</td><td>-0.0114629379501</td><td>-0.149297658474</td><td class='jsb' data-i='186'>—</td><td class='jsp' data-i='186'>—</td><td class='jst' data-i='186'>—</td><td class='err' data-i='186'>—</td></tr>
+<tr><td>188</td><td class='counts'>37 9 6 9 7 10 8 9 7 11</td><td>-0.00937788715493</td><td>-0.0136221383569</td><td>-0.157409939056</td><td class='jsb' data-i='187'>—</td><td class='jsp' data-i='187'>—</td><td class='jst' data-i='187'>—</td><td class='err' data-i='187'>—</td></tr>
+<tr><td>189</td><td class='counts'>75 15 18 15 16 17 19 19 13 16</td><td>-0.00997635351304</td><td>-0.012947592101</td><td>-0.136092092128</td><td class='jsb' data-i='188'>—</td><td class='jsp' data-i='188'>—</td><td class='jst' data-i='188'>—</td><td class='err' data-i='188'>—</td></tr>
+<tr><td>190</td><td class='counts'>71 15 19 17 17 17 11 13 15 14</td><td>-0.0132161915516</td><td>-0.00970260199929</td><td>-0.163442260337</td><td class='jsb' data-i='189'>—</td><td class='jsp' data-i='189'>—</td><td class='jst' data-i='189'>—</td><td class='err' data-i='189'>—</td></tr>
+<tr><td>191</td><td class='counts'>22 6 6 6 7 4 8 6 4 8</td><td>-0.0104336936376</td><td>-0.0124604346666</td><td>-0.129742277507</td><td class='jsb' data-i='190'>—</td><td class='jsp' data-i='190'>—</td><td class='jst' data-i='190'>—</td><td class='err' data-i='190'>—</td></tr>
+<tr><td>192</td><td class='counts'>23 4 6 7 6 3 5 4 7 5</td><td>-0.0128133630312</td><td>-0.0101441772675</td><td>-0.173416912133</td><td class='jsb' data-i='191'>—</td><td class='jsp' data-i='191'>—</td><td class='jst' data-i='191'>—</td><td class='err' data-i='191'>—</td></tr>
+<tr><td>193</td><td class='counts'>19 4 3 4 4 4 4 4 2 6</td><td>-0.0105979946889</td><td>-0.0123978527604</td><td>-0.166924406918</td><td class='jsb' data-i='192'>—</td><td class='jsp' data-i='192'>—</td><td class='jst' data-i='192'>—</td><td class='err' data-i='192'>—</td></tr>
+<tr><td>194</td><td class='counts'>41 13 10 8 12 11 10 14 12 14</td><td>-0.00950667876729</td><td>-0.0134452271432</td><td>-0.141679083491</td><td class='jsb' data-i='193'>—</td><td class='jsp' data-i='193'>—</td><td class='jst' data-i='193'>—</td><td class='err' data-i='193'>—</td></tr>
+<tr><td>195</td><td class='counts'>3 2 3 2 0 1 0 1 0 2</td><td>-0.0135753135753</td><td>-0.00949420949421</td><td>-0.21958041958</td><td class='jsb' data-i='194'>—</td><td class='jsp' data-i='194'>—</td><td class='jst' data-i='194'>—</td><td class='err' data-i='194'>—</td></tr>
+<tr><td>196</td><td class='counts'>9 4 1 3 0 2 0 4 1 1</td><td>-0.0110364514712</td><td>-0.0120592257984</td><td>-0.205910784867</td><td class='jsb' data-i='195'>—</td><td class='jsp' data-i='195'>—</td><td class='jst' data-i='195'>—</td><td class='err' data-i='195'>—</td></tr>
+<tr><td>197</td><td class='counts'>10 3 2 1 3 1 2 0 2 5</td><td>-0.0146519550054</td><td>-0.00838886315898</td><td>-0.219194770746</td><td class='jsb' data-i='196'>—</td><td class='jsp' data-i='196'>—</td><td class='jst' data-i='196'>—</td><td class='err' data-i='196'>—</td></tr>
+<tr><td>198</td><td class='counts'>8 1 0 0 1 2 2 4 0 0</td><td>-0.00483330939213</td><td>-0.0173537791185</td><td>0.168832148244</td><td class='jsb' data-i='197'>—</td><td class='jsp' data-i='197'>—</td><td class='jst' data-i='197'>—</td><td class='err' data-i='197'>—</td></tr>
+<tr><td>199</td><td class='counts'>36 7 4 11 8 8 6 9 7 13</td><td>-0.0110051695581</td><td>-0.0119666640767</td><td>-0.162160131847</td><td class='jsb' data-i='198'>—</td><td class='jsp' data-i='198'>—</td><td class='jst' data-i='198'>—</td><td class='err' data-i='198'>—</td></tr>
+<tr><td>200</td><td class='counts'>35 8 8 8 9 9 10 5 5 4</td><td>-0.0118781391341</td><td>-0.0109765737032</td><td>-0.128907458111</td><td class='jsb' data-i='199'>—</td><td class='jsp' data-i='199'>—</td><td class='jst' data-i='199'>—</td><td class='err' data-i='199'>—</td></tr>
+</tbody></table></div>
+
+<script id="engine">/*
+ * Exact punto-banco expected value for a known ten-value composition.
+ *
+ * This is a direct port of the Python scalar DP. It is intentionally small and
+ * dependency-free so it can be embedded in a single HTML file. The page
+ * validates it against 200 Python-generated fixtures at load time.
+ */
+(function (root) {
+  "use strict";
+
+  var PAY = (function () {
+    var t = [];
+    for (var pt = 0; pt < 10; pt++) {
+      var row = [];
+      for (var bt = 0; bt < 10; bt++) {
+        var banker = bt > pt ? 0.95 : bt < pt ? -1.0 : 0.0;
+        var player = pt > bt ? 1.0 : pt < bt ? -1.0 : 0.0;
+        var tie = pt === bt ? 8.0 : -1.0;
+        row.push([banker, player, tie]);
+      }
+      t.push(row);
+    }
+    return t;
+  })();
+
+  // Rows are Banker two-card totals 0..7; columns are the Player third card.
+  var TABLEAU = [
+    [true, true, true, true, true, true, true, true, true, true],
+    [true, true, true, true, true, true, true, true, true, true],
+    [true, true, true, true, true, true, true, true, true, true],
+    [true, true, true, true, true, true, true, true, false, true],
+    [false, false, true, true, true, true, true, true, false, false],
+    [false, false, false, false, true, true, true, true, false, false],
+    [false, false, false, false, false, false, true, true, false, false],
+    [false, false, false, false, false, false, false, false, false, false]
+  ];
+
+  function sum(a) {
+    var s = 0;
+    for (var i = 0; i < 10; i++) s += a[i];
+    return s;
+  }
+
+  function computeEV(counts) {
+    var C = counts.slice();
+    var N = sum(C);
+    if (N < 6) throw new Error("at least six cards are needed");
+    var acc = [0.0, 0.0, 0.0];
+    var dealWeight = 0.0;
+    var inv1 = 1.0 / (N * (N - 1));
+    var inv2 = 1.0 / ((N - 2) * (N - 3));
+
+    function add(w, p) {
+      acc[0] += w * p[0];
+      acc[1] += w * p[1];
+      acc[2] += w * p[2];
+      dealWeight += w;
+    }
+
+    for (var a = 0; a < 10; a++) {
+      if (C[a] === 0) continue;
+      for (var b = a; b < 10; b++) {
+        var waysP = a === b ? C[a] * (C[a] - 1) : 2 * C[a] * C[b];
+        if (!waysP) continue;
+        var wp = waysP * inv1;
+        var C2 = C.slice();
+        C2[a] -= 1;
+        C2[b] -= 1;
+        var pt = (a + b) % 10;
+        for (var c = 0; c < 10; c++) {
+          if (C2[c] === 0) continue;
+          for (var d = c; d < 10; d++) {
+            var waysB = c === d ? C2[c] * (C2[c] - 1) : 2 * C2[c] * C2[d];
+            if (!waysB) continue;
+            var wb = waysB * inv2;
+            var C4 = C2.slice();
+            C4[c] -= 1;
+            C4[d] -= 1;
+            var bt = (c + d) % 10;
+            var w = wp * wb;
+            var r, s, cr, cs, pr, ps, p, ww, pt3, N4, N5;
+
+            if (pt >= 8 || bt >= 8) {
+              add(w, PAY[pt][bt]);
+              continue;
+            }
+            if (pt <= 5) {
+              N4 = N - 4;
+              for (r = 0; r < 10; r++) {
+                cr = C4[r];
+                if (!cr) continue;
+                pr = cr / N4;
+                pt3 = (pt + r) % 10;
+                C4[r] -= 1;
+                if (TABLEAU[bt][r]) {
+                  N5 = N4 - 1;
+                  for (s = 0; s < 10; s++) {
+                    cs = C4[s];
+                    if (!cs) continue;
+                    ps = cs / N5;
+                    p = PAY[pt3][(bt + s) % 10];
+                    ww = w * pr * ps;
+                    add(ww, p);
+                  }
+                } else {
+                  p = PAY[pt3][bt];
+                  ww = w * pr;
+                  add(ww, p);
+                }
+                C4[r] += 1;
+              }
+            } else {
+              if (bt <= 5) {
+                N4 = N - 4;
+                for (s = 0; s < 10; s++) {
+                  cs = C4[s];
+                  if (!cs) continue;
+                  p = PAY[pt][(bt + s) % 10];
+                  ww = w * (cs / N4);
+                  add(ww, p);
+                }
+              } else {
+                add(w, PAY[pt][bt]);
+              }
+            }
+          }
+        }
+      }
+    }
+    if (Math.abs(dealWeight - 1.0) > 1e-9) {
+      throw new Error("deal weights sum to " + dealWeight + ", not 1");
+    }
+    return acc;
+  }
+
+  function kellyForSide(ev, bankroll, half) {
+    var eb = ev[0], ep = ev[1], et = ev[2];
+    var best = Math.max(eb, ep);
+    if (best <= 1e-12) return { side: null, stake: 0.0, f: 0.0 };
+    var pB = -(eb + ep) / 0.05;
+    var pP = ep + pB;
+    var pT = (1.0 + et) / 9.0;
+    var side, P, L, b;
+    if (eb >= ep) {
+      side = "banker";
+      P = pB;
+      L = pP;
+      b = 0.95;
+    } else {
+      side = "player";
+      P = pP;
+      L = pB;
+      b = 1.0;
+    }
+    var denom = b * (P + L);
+    var f = denom > 0 ? (P * b - L) / denom : 0.0;
+    var stake = Math.min(100.0, Math.max(1.0, (half || 0.5) * f * (bankroll || 1000.0)));
+    return { side: side, stake: stake, f: f, P: P, L: L, b: b, pT: pT };
+  }
+
+  var engine = { computeEV: computeEV, kellyForSide: kellyForSide, PAY: PAY, TABLEAU: TABLEAU };
+  if (typeof module !== "undefined" && module.exports) module.exports = engine;
+  root.BaccaratEngine = engine;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+</script>
+<script>
+const FIXTURES = [{"counts":[16,4,4,4,4,4,4,4,4,4],"ev":[-0.010117482890592125,-0.01286372486801584,-0.1574612692867656]},{"counts":[32,8,8,8,8,8,8,8,8,8],"ev":[-0.01038905299834549,-0.012564583729236288,-0.1502279683663997]},{"counts":[64,16,16,16,16,16,16,16,16,16],"ev":[-0.010516947490796947,-0.012421126319242585,-0.14591643474121685]},{"counts":[96,24,24,24,24,24,24,24,24,24],"ev":[-0.010558486954818667,-0.012374148986447377,-0.14438159797781028]},{"counts":[128,32,32,32,32,32,32,32,32,32],"ev":[-0.010579057842472022,-0.01235081328916617,-0.14359628778723826]},{"counts":[6,0,0,0,0,0,0,0,0,0],"ev":[0.0,0.0,8.0]},{"counts":[0,0,0,3,3,0,0,0,0,0],"ev":[-0.015000000000000013,0.0,2.5999999999999996]},{"counts":[0,0,0,0,0,0,0,3,3,0],"ev":[0.5599999999999999,-0.6,-0.9999999999999999]},{"counts":[0,0,4,2,0,0,0,0,0,0],"ev":[-0.6666666666666667,0.6666666666666667,2.0]},{"counts":[0,0,0,0,0,0,0,0,0,6],"ev":[0.0,0.0,8.0]},{"counts":[127,32,32,32,32,32,32,32,32,32],"ev":[-0.010560301940343277,-0.012368588920700618,-0.1430834096894976]},{"counts":[128,31,32,32,32,32,32,32,32,32],"ev":[-0.010535020366307766,-0.01239561169522233,-0.14346703689365925]},{"counts":[128,32,31,32,32,32,32,32,32,32],"ev":[-0.01052682308110338,-0.012405068997820535,-0.1438355274320758]},{"counts":[128,32,32,31,32,32,32,32,32,32],"ev":[-0.010514133964227897,-0.012418011748104812,-0.14381035070673356]},{"counts":[128,32,32,32,31,32,32,32,32,32],"ev":[-0.010463338647037504,-0.012470332575544961,-0.1438886469496514]},{"counts":[128,32,32,32,32,31,32,32,32,32],"ev":[-0.010661750715863977,-0.012266753360705743,-0.14386068731859034]},{"counts":[128,32,32,32,32,32,31,32,32,32],"ev":[-0.010692299290979583,-0.012237971719493342,-0.14475581829459458]},{"counts":[128,32,32,32,32,32,32,31,32,32],"ev":[-0.010661773276156803,-0.01226908636621237,-0.14468769395680464]},{"counts":[128,32,32,32,32,32,32,32,31,32],"ev":[-0.010629211632475868,-0.012297509531107,-0.142942033109738]},{"counts":[128,32,32,32,32,32,32,32,32,31],"ev":[-0.010602193216613678,-0.012325871082146361,-0.14317030781425952]},{"counts":[99,26,23,20,23,27,29,25,31,23],"ev":[-0.008722628454089089,-0.014248470273311296,-0.1413593094042931]},{"counts":[18,2,4,3,3,5,2,2,3,6],"ev":[-0.010757816287566549,-0.012343819390616077,-0.2054944696301493]},{"counts":[127,29,31,31,31,31,30,30,32,31],"ev":[-0.010696291615511316,-0.012242936045667813,-0.1479355336135668]},{"counts":[68,11,10,13,15,10,19,17,13,16],"ev":[-0.009844890775912885,-0.0130779863190893,-0.13453387732901825]},{"counts":[34,8,8,3,2,6,6,6,5,5],"ev":[-0.010458466283367138,-0.012564626457906425,-0.17523174873744204]},{"counts":[9,3,0,3,2,2,1,2,3,1],"ev":[-0.011250507946160176,-0.011872234046147111,-0.2173370108152705]},{"counts":[9,3,1,1,2,4,2,3,1,3],"ev":[-0.005416395917832382,-0.017654987626252037,-0.146803187234222]},{"counts":[115,30,29,27,30,28,30,25,28,29],"ev":[-0.010972890275774014,-0.011955166660217233,-0.14650399701486688]},{"counts":[23,5,4,7,5,5,5,3,4,2],"ev":[-0.013241740737161195,-0.009667507328735149,-0.16032173776399453]},{"counts":[29,4,8,4,6,6,4,6,4,7],"ev":[-0.012045308684097533,-0.010922832696444848,-0.17022540272720446]},{"counts":[8,3,5,1,7,4,1,4,1,3],"ev":[-0.019470500748074424,-0.0030499679396739517,-0.07991901613225123]},{"counts":[22,6,8,3,8,4,6,7,4,6],"ev":[-0.011781739289834468,-0.011087311601953942,-0.13307251662619202]},{"counts":[94,17,24,18,24,23,21,29,23,22],"ev":[-0.009701237229393997,-0.013229602059756406,-0.13603572555628415]},{"counts":[45,14,12,8,13,17,11,13,12,12],"ev":[-0.009169826463821232,-0.013784669329737837,-0.13955646171359654]},{"counts":[2,0,2,0,0,0,1,2,0,0],"ev":[-0.007698412698412722,-0.01587301587301587,-0.3428571428571429]},{"counts":[55,15,16,13,14,14,15,16,14,15],"ev":[-0.009995628286749436,-0.012933180143961847,-0.13797241376043845]},{"counts":[93,21,25,23,18,18,22,26,25,23],"ev":[-0.010184506647704249,-0.012761993960666525,-0.14588227336751433]},{"counts":[44,13,9,14,14,12,14,11,8,11],"ev":[-0.011380062606608302,-0.01147543773225754,-0.1247011824013177]},{"counts":[15,4,3,4,3,4,4,3,3,4],"ev":[-0.009477167466055989,-0.013538835389834742,-0.1639115096120897]},{"counts":[8,3,0,2,2,1,2,3,2,6],"ev":[-0.00926691507725973,-0.01368969259773853,-0.1411715296198056]},{"counts":[4,0,1,1,1,1,2,0,0,1],"ev":[-0.004990981240981222,-0.01801346801346806,-0.11948051948051981]},{"counts":[10,1,2,2,2,5,4,2,1,3],"ev":[-0.0023427117726337833,-0.02078705910741508,-0.13963398485089293]},{"counts":[39,10,13,7,6,9,10,9,7,11],"ev":[-0.009696884078724904,-0.013275726986514759,-0.150658440607598]},{"counts":[6,0,1,2,0,0,0,2,2,0],"ev":[-0.01273212898212902,-0.010437710437710428,-0.24720279720279723]},{"counts":[26,4,6,4,4,5,8,4,4,5],"ev":[-0.009016096009702103,-0.013979924847963093,-0.15274818512784644]},{"counts":[14,5,0,2,2,3,2,2,1,4],"ev":[-0.010916335180210953,-0.012209455629759483,-0.21539959092141361]},{"counts":[2,1,1,1,1,1,2,0,0,1],"ev":[-0.0064550264550264965,-0.016137566137566107,0.011904761904762026]},{"counts":[21,7,8,5,6,7,7,7,7,5],"ev":[-0.009055347664216833,-0.013866712161182492,-0.12714112769309324]},{"counts":[45,11,10,8,9,11,11,11,11,14],"ev":[-0.009181156237630817,-0.013812482174621183,-0.15339748883907564]},{"counts":[56,14,13,11,15,14,15,15,14,14],"ev":[-0.009788863178842633,-0.013157729265267348,-0.14235371649214873]},{"counts":[41,7,9,4,9,8,8,7,5,8],"ev":[-0.011568607757292541,-0.011389427852484662,-0.16238796884735363]},{"counts":[1,0,2,0,1,2,0,0,0,1],"ev":[-0.03384920634920639,0.012698412698412716,0.2714285714285717]},{"counts":[9,2,2,2,4,2,1,3,1,3],"ev":[-0.01426225270047083,-0.008591065171524808,-0.14987484737484624]},{"counts":[18,8,5,5,5,5,4,3,5,4],"ev":[-0.013128867434579753,-0.00979347538919149,-0.1639021380549578]},{"counts":[44,10,6,13,11,14,13,10,6,10],"ev":[-0.009657809625103835,-0.01325580290249661,-0.1295982838136872]},{"counts":[55,15,14,15,13,8,13,15,15,16],"ev":[-0.011395029714204669,-0.011538391462882672,-0.15218610058548585]},{"counts":[54,16,16,13,15,13,18,14,16,14],"ev":[-0.00992316624679442,-0.013000581263241284,-0.13554387224367453]},{"counts":[55,14,14,18,14,16,17,16,14,19],"ev":[-0.009395180258493412,-0.013537124882390441,-0.13379572677667004]},{"counts":[27,8,7,6,7,4,7,5,8,7],"ev":[-0.011802454087458059,-0.011168405386473129,-0.1689937621369128]},{"counts":[6,1,2,2,2,0,1,2,1,2],"ev":[-0.011977339181286649,-0.011002997690304106,-0.17389429455992833]},{"counts":[126,32,32,32,32,31,32,32,31,29],"ev":[-0.010747417246028686,-0.012170116751829416,-0.14078118846250973]},{"counts":[30,6,8,8,8,8,8,8,7,7],"ev":[-0.010215187024777079,-0.012714403594295988,-0.14022299051753762]},{"counts":[127,31,32,32,32,32,32,32,31,30],"ev":[-0.01061556728997624,-0.012307088166045133,-0.14139217067333662]},{"counts":[64,13,16,12,16,13,14,17,21,21],"ev":[-0.010018831468859596,-0.012951636571811982,-0.1528037654955002]},{"counts":[21,9,6,4,3,4,10,4,3,5],"ev":[-0.0077861224904153216,-0.015117289186004123,-0.10917260083696138]},{"counts":[11,1,7,3,2,4,1,2,2,0],"ev":[-0.015453223739861655,-0.007207142134839591,-0.092867435678893]},{"counts":[7,2,1,2,3,0,0,1,2,3],"ev":[-0.01582775873507304,-0.007232439759529567,-0.2365795002211419]},{"counts":[23,3,1,5,2,6,5,4,5,3],"ev":[-0.00644504473513902,-0.016704442589911103,-0.18347545370881987]},{"counts":[55,14,14,14,12,14,14,15,13,13],"ev":[-0.00989152102431982,-0.013050206135051815,-0.14156992215826356]},{"counts":[10,0,3,1,2,2,3,2,2,1],"ev":[-0.008503372231633126,-0.01458517328082538,-0.18060982495764985]},{"counts":[31,7,4,7,8,7,6,2,4,7],"ev":[-0.014266392544196616,-0.008672836288650888,-0.1800668532273566]},{"counts":[48,11,9,12,13,11,11,10,12,11],"ev":[-0.011315848416972899,-0.011636677162775498,-0.15817911424438588]},{"counts":[14,9,6,4,5,7,3,6,4,5],"ev":[-0.011421052169134128,-0.011434377207390562,-0.12504518068232864]},{"counts":[25,7,7,6,6,9,7,4,3,4],"ev":[-0.010677553827878255,-0.012188201798872155,-0.1219782094403585]},{"counts":[55,11,19,11,15,11,17,14,9,21],"ev":[-0.010526713200687944,-0.012373262621578708,-0.13263193242182672]},{"counts":[13,4,3,2,3,3,4,3,2,3],"ev":[-0.009119804304015032,-0.01385496253917322,-0.14622140069508577]},{"counts":[30,6,8,7,6,5,8,7,8,8],"ev":[-0.010226266059379518,-0.012751441823490656,-0.15721186142179858]},{"counts":[83,19,23,21,22,21,22,22,21,22],"ev":[-0.010395367698262985,-0.012527741682587929,-0.1395697019629944]},{"counts":[101,26,28,23,25,27,24,26,26,21],"ev":[-0.0105520489904721,-0.012374715668977455,-0.14226283638096385]},{"counts":[14,7,4,5,6,3,7,5,7,6],"ev":[-0.008714302314774061,-0.014219321669447827,-0.12813073929479538]},{"counts":[17,4,4,6,5,3,2,3,5,4],"ev":[-0.01517660693934095,-0.007755054368142918,-0.18560258138088356]},{"counts":[17,6,5,1,4,5,1,5,3,2],"ev":[-0.012205157833089987,-0.010760175667834073,-0.1706784793220962]},{"counts":[86,23,18,24,22,19,22,21,19,22],"ev":[-0.011150852304786947,-0.011764163516808179,-0.14352822412293983]},{"counts":[39,6,10,8,7,12,12,6,8,13],"ev":[-0.007542676923621107,-0.015494725030772021,-0.15401217830458297]},{"counts":[12,3,3,2,3,1,4,1,1,4],"ev":[-0.011439415626195944,-0.011558185565661138,-0.17511275897759077]},{"counts":[9,3,2,0,2,4,4,2,1,3],"ev":[-0.0037834056109919104,-0.019149752758948157,-0.08358923834785918]},{"counts":[14,2,3,3,4,3,4,4,3,2],"ev":[-0.009662944536179293,-0.013286271854949778,-0.1421414541119289]},{"counts":[80,22,21,23,22,22,22,20,22,24],"ev":[-0.010529034296541466,-0.012398686113863447,-0.14239117272099605]},{"counts":[10,2,1,1,0,2,1,1,1,4],"ev":[-0.012283475487136703,-0.010868519564171569,-0.23690154239353098]},{"counts":[80,21,24,19,21,22,19,23,22,23],"ev":[-0.010305367364875454,-0.01262808247908403,-0.14238920151361956]},{"counts":[13,5,3,3,4,2,2,4,3,3],"ev":[-0.012875465765388769,-0.01008209361867889,-0.17398253569627184]},{"counts":[112,24,22,29,23,29,27,22,26,28],"ev":[-0.010085787364734044,-0.012886628335424475,-0.15408999703831985]},{"counts":[24,8,2,4,8,4,9,6,4,4],"ev":[-0.009780494235217298,-0.013102492117894063,-0.1199526580590888]},{"counts":[81,20,21,19,21,20,20,19,17,20],"ev":[-0.011109474910156224,-0.01180674117314443,-0.14357711942994714]},{"counts":[14,3,5,4,4,5,3,7,5,5],"ev":[-0.007753551058360281,-0.015190319196978472,-0.1230804191492312]},{"counts":[6,2,0,1,1,0,1,1,0,2],"ev":[-0.011347726347726177,-0.012073112073111972,-0.3228438228438213]},{"counts":[71,20,20,22,20,20,19,16,19,18],"ev":[-0.011513446687397287,-0.011385317513103416,-0.14108725456231777]},{"counts":[46,16,15,14,12,13,10,13,15,11],"ev":[-0.011444285716538877,-0.01147350019584111,-0.14714142669418168]},{"counts":[1,1,0,2,2,1,1,1,1,2],"ev":[-0.01310155122655124,-0.009601972101972094,-0.08685064935064939]},{"counts":[75,22,10,16,15,15,18,16,14,13],"ev":[-0.010661913770158798,-0.012280893838848325,-0.14888269469285045]},{"counts":[87,17,23,14,22,20,19,19,19,20],"ev":[-0.010996502989173151,-0.011946414958277501,-0.15193272645778247]},{"counts":[81,14,13,22,16,21,23,16,20,20],"ev":[-0.008854789991991657,-0.01413575333688303,-0.1493738183629077]},{"counts":[51,11,14,13,11,9,10,13,9,10],"ev":[-0.012173870938585749,-0.010726037350475242,-0.1474326479076853]},{"counts":[30,8,7,5,8,7,8,7,8,8],"ev":[-0.009952224334747958,-0.013026483005979101,-0.15509629560791596]},{"counts":[116,30,30,31,29,29,30,28,31,29],"ev":[-0.010679952047899023,-0.012249531647353692,-0.14436834546476876]},{"counts":[49,12,10,10,9,12,14,11,9,13],"ev":[-0.008932129788495976,-0.014039279412557516,-0.1433537976663039]},{"counts":[6,0,0,1,1,1,1,1,0,0],"ev":[-0.0027867965367964578,-0.0214285714285714,-0.5246753246753244]},{"counts":[51,15,11,12,11,12,8,10,13,12],"ev":[-0.012235769533216305,-0.010740262116371198,-0.1747090348041659]},{"counts":[15,3,4,4,3,3,4,4,4,4],"ev":[-0.009444828396043997,-0.013556217757753968,-0.15837065554758045]},{"counts":[111,27,31,30,30,27,27,28,26,29],"ev":[-0.011414619087823869,-0.011487313980671045,-0.14131007883215105]},{"counts":[50,13,15,15,13,15,16,16,13,7],"ev":[-0.00976704531148649,-0.01310146303725441,-0.11474983821138057]},{"counts":[50,13,11,12,15,13,15,14,12,7],"ev":[-0.010434176559066454,-0.0124456808193315,-0.12473752884926316]},{"counts":[34,5,6,5,7,9,8,6,8,9],"ev":[-0.008429693674094477,-0.014630367857037741,-0.16994884049419318]},{"counts":[31,6,9,9,8,6,8,7,6,4],"ev":[-0.012335610311334613,-0.010521388757999997,-0.13382716613842402]},{"counts":[63,16,14,15,15,16,16,16,14,16],"ev":[-0.01009427853079171,-0.012849589099616985,-0.1441460450506442]},{"counts":[95,22,24,24,24,24,24,23,23,22],"ev":[-0.01066210202967659,-0.012263290168832435,-0.1427715799437117]},{"counts":[16,3,5,3,3,8,3,3,5,6],"ev":[-0.005957049027895963,-0.01716998532906764,-0.1712025005454512]},{"counts":[18,2,2,3,5,3,1,6,7,4],"ev":[-0.009618572282443949,-0.013372148119192333,-0.15631001151616955]},{"counts":[7,0,0,1,1,0,1,1,1,2],"ev":[-0.014292096792096903,-0.009216709216709161,-0.3802197802197792]},{"counts":[5,2,3,1,3,3,2,2,2,0],"ev":[-0.012991418489130246,-0.009677740684605746,-0.07379763638344876]},{"counts":[14,2,4,4,1,1,2,2,5,3],"ev":[-0.013586556783151271,-0.009501347272245409,-0.2261333344924669]},{"counts":[34,13,10,10,8,11,13,9,11,6],"ev":[-0.008916913790720526,-0.013994056445374204,-0.12200277698571327]},{"counts":[8,4,3,5,3,3,4,4,4,2],"ev":[-0.009424148555727423,-0.01341873394504973,-0.10266909477435782]},{"counts":[1,0,1,1,0,0,0,3,1,2],"ev":[0.004351851851851864,-0.02738095238095241,-0.04404761904761899]},{"counts":[26,6,7,6,6,6,7,7,8,6],"ev":[-0.009418788301264615,-0.013559335075874545,-0.15009040008728802]},{"counts":[25,6,9,7,8,7,6,7,5,5],"ev":[-0.012541468583221294,-0.010289518406013567,-0.12654965047043473]},{"counts":[34,8,7,6,8,9,8,7,10,3],"ev":[-0.009878993005629782,-0.013097081694283582,-0.1535131567202922]},{"counts":[9,4,4,2,4,3,2,3,2,1],"ev":[-0.014594333705437853,-0.008144823389294443,-0.11279314359984077]},{"counts":[6,2,2,2,2,2,3,1,2,1],"ev":[-0.009353268987136419,-0.013520186060231924,-0.112762142510426]},{"counts":[105,24,21,27,25,19,23,24,25,22],"ev":[-0.011663960001604213,-0.011262878665636586,-0.15229601221599717]},{"counts":[8,1,2,1,2,2,1,1,2,2],"ev":[-0.01171259625594019,-0.011448034822648027,-0.23479487488775452]},{"counts":[7,2,1,2,2,1,0,3,0,2],"ev":[-0.014145396170163981,-0.008712303634904247,-0.1503611971104234]},{"counts":[85,21,24,21,22,23,21,20,21,21],"ev":[-0.010871644070494863,-0.012053117480886031,-0.14443610116913486]},{"counts":[19,1,1,3,4,3,4,2,6,5],"ev":[-0.009308467109296217,-0.013825539364849409,-0.20381247640877417]},{"counts":[26,8,7,7,4,5,7,7,8,6],"ev":[-0.009602484864368904,-0.013385738988840013,-0.1552889362556007]},{"counts":[13,4,4,4,4,4,4,4,3,4],"ev":[-0.01011323489178266,-0.012795031107639875,-0.13182047982351244]},{"counts":[99,28,26,22,25,26,23,26,26,24],"ev":[-0.010572218557739514,-0.012364486749398449,-0.1459335298250567]},{"counts":[23,6,5,6,7,7,7,5,7,5],"ev":[-0.009939762735364847,-0.013018235772381502,-0.14771534083718685]},{"counts":[13,4,4,4,2,1,3,2,2,3],"ev":[-0.012993070671089364,-0.010020136335925599,-0.19457329550208707]},{"counts":[41,9,13,9,13,11,11,13,11,11],"ev":[-0.010229392948204744,-0.012679597399794932,-0.13312014868176197]},{"counts":[15,4,4,4,4,4,4,4,4,4],"ev":[-0.00995860163368457,-0.013008940856638493,-0.15123482880663908]},{"counts":[38,8,10,12,12,7,10,8,8,7],"ev":[-0.013299863311125312,-0.009538877103507044,-0.13609665533606652]},{"counts":[38,13,9,10,9,12,11,10,11,13],"ev":[-0.009010460804523682,-0.013964710577632935,-0.1453793023776899]},{"counts":[22,2,6,3,3,5,4,2,4,2],"ev":[-0.01038442337505851,-0.01269251871043541,-0.19346648238395553]},{"counts":[20,6,3,5,4,4,4,5,3,4],"ev":[-0.011087992394450486,-0.011885690904684203,-0.1635547695464492]},{"counts":[10,3,1,2,1,1,2,1,1,1],"ev":[-0.011589530479690316,-0.011629700073635917,-0.25425569853487306]},{"counts":[57,16,14,16,16,12,12,16,12,12],"ev":[-0.012397478713595702,-0.010478119023856994,-0.14091211426828357]},{"counts":[94,24,24,24,24,24,24,24,24,24],"ev":[-0.010508561492225682,-0.012421342679294067,-0.14297341763355637]},{"counts":[10,2,4,1,1,3,1,3,2,3],"ev":[-0.008832748562633613,-0.014206681356106662,-0.16633463854153477]},{"counts":[11,3,8,3,4,4,1,4,4,6],"ev":[-0.013216347228533175,-0.009644041599944938,-0.14294360385256585]},{"counts":[15,3,5,3,5,4,5,2,6,7],"ev":[-0.009518788423042757,-0.013494962718048266,-0.16349574633037486]},{"counts":[62,12,17,13,20,14,15,12,11,13],"ev":[-0.012959529897167747,-0.009902325932422396,-0.14114716526060375]},{"counts":[58,17,20,15,14,21,15,17,17,14],"ev":[-0.009430441697464329,-0.013502042267064071,-0.13417584682662548]},{"counts":[6,1,1,2,3,3,0,2,3,2],"ev":[-0.010187045347228595,-0.01280628008316793,-0.16234063419418013]},{"counts":[53,9,12,10,12,12,13,14,7,15],"ev":[-0.009894298460259944,-0.013027224099216018,-0.13450310451831116]},{"counts":[60,14,15,15,15,15,16,15,14,16],"ev":[-0.01023509161564532,-0.012701542041907172,-0.1428742383417901]},{"counts":[12,1,2,2,2,2,4,0,4,1],"ev":[-0.010348812447662895,-0.0126226264157301,-0.1561143530798708]},{"counts":[48,10,10,13,10,13,16,13,15,9],"ev":[-0.007907234031971317,-0.015061996351622265,-0.13336497092913194]},{"counts":[9,1,3,4,3,3,3,1,4,4],"ev":[-0.010297959946442137,-0.012683007220483471,-0.15900111510879988]},{"counts":[34,8,5,14,8,11,7,12,8,11],"ev":[-0.009722683017187766,-0.013217767719509782,-0.13960235573554122]},{"counts":[44,10,8,13,8,9,8,11,11,5],"ev":[-0.011121819745263342,-0.011825015383199912,-0.15443550779792095]},{"counts":[5,1,2,1,1,0,3,0,2,2],"ev":[-0.007953229368670411,-0.015152535373123709,-0.18170248868778233]},{"counts":[62,17,17,15,12,11,22,12,19,19],"ev":[-0.009523230518628837,-0.01343867651863107,-0.1453384447458521]},{"counts":[19,3,4,6,5,3,8,8,3,3],"ev":[-0.008691353657530262,-0.014089050456824338,-0.07414402705615333]},{"counts":[35,7,14,9,12,6,13,16,14,4],"ev":[-0.008982658068624843,-0.013883743787206974,-0.10695097401454101]},{"counts":[43,13,13,10,11,12,13,12,14,13],"ev":[-0.009224536205727099,-0.013733522195177341,-0.1412993245690008]},{"counts":[42,14,7,11,13,15,12,15,12,13],"ev":[-0.008457245987183691,-0.0145000545529755,-0.13412770348053182]},{"counts":[11,3,2,2,4,3,0,3,3,3],"ev":[-0.014237035381955433,-0.008740049682191274,-0.19309017595307698]},{"counts":[73,17,19,17,16,19,16,15,19,21],"ev":[-0.010563593631397288,-0.012411213906771522,-0.1592297885797694]},{"counts":[22,1,2,5,1,1,5,3,5,3],"ev":[-0.013559085488224947,-0.009372025857757342,-0.17085185183374554]},{"counts":[31,1,11,8,8,9,5,7,8,5],"ev":[-0.011448641252297612,-0.011464926129581022,-0.14569992231006815]},{"counts":[34,5,5,8,8,8,6,9,8,8],"ev":[-0.0098714087995021,-0.013124192220505891,-0.1602986372182678]},{"counts":[8,0,3,1,0,1,1,1,0,2],"ev":[-0.010851423902894392,-0.012482044099691017,-0.2877100840336129]},{"counts":[92,25,17,16,21,22,16,24,21,21],"ev":[-0.010671071283773178,-0.012293302370915155,-0.15653479434951212]},{"counts":[51,12,14,14,13,12,12,13,12,12],"ev":[-0.011299577422891331,-0.011615142444148595,-0.14476287013702563]},{"counts":[7,0,1,1,5,1,1,0,0,1],"ev":[-0.03444125727213959,0.011965363068304277,-0.19901018099547496]},{"counts":[96,19,24,26,25,25,21,23,25,26],"ev":[-0.01091424665071288,-0.01202401645399713,-0.14955856960968184]},{"counts":[35,10,9,8,10,6,12,5,10,5],"ev":[-0.011600500083450224,-0.011295114166226906,-0.14076510238768217]},{"counts":[9,2,3,1,1,2,2,3,5,4],"ev":[-0.00790665836329984,-0.015059176814136094,-0.13216807254974844]},{"counts":[55,15,12,14,14,12,18,13,10,15],"ev":[-0.01019487499955269,-0.012710731956267943,-0.1316219164890396]},{"counts":[109,23,28,26,22,29,26,25,29,27],"ev":[-0.009651851153227501,-0.013321364327831773,-0.15046529423093621]},{"counts":[17,2,2,3,1,3,3,2,2,2],"ev":[-0.009738097054273675,-0.013455940661822952,-0.2287501118383458]},{"counts":[12,4,4,4,4,4,4,4,3,3],"ev":[-0.010384748962148898,-0.012481934605784867,-0.11966867300414305]},{"counts":[12,1,2,0,4,3,0,2,0,2],"ev":[-0.021568243350852254,-0.001148947670686841,-0.16784823871780294]},{"counts":[52,11,15,12,14,14,15,14,19,11],"ev":[-0.009169031169207456,-0.013790351157397386,-0.14126447716120108]},{"counts":[5,2,2,2,0,0,0,0,0,2],"ev":[-0.02069476819476819,-0.0018000518000518603,-0.081934731934732]},{"counts":[90,26,22,20,25,25,21,19,22,20],"ev":[-0.011460573438903568,-0.011462937950053226,-0.14929765847395057]},{"counts":[37,9,6,9,7,10,8,9,7,11],"ev":[-0.009377887154934844,-0.013622138356922203,-0.1574099390562402]},{"counts":[75,15,18,15,16,17,19,19,13,16],"ev":[-0.00997635351303888,-0.012947592100951127,-0.13609209212791196]},{"counts":[71,15,19,17,17,17,11,13,15,14],"ev":[-0.013216191551629397,-0.009702601999289302,-0.16344226033713927]},{"counts":[22,6,6,6,7,4,8,6,4,8],"ev":[-0.010433693637550829,-0.012460434666635213,-0.12974227750723816]},{"counts":[23,4,6,7,6,3,5,4,7,5],"ev":[-0.012813363031212504,-0.010144177267511907,-0.17341691213317645]},{"counts":[19,4,3,4,4,4,4,4,2,6],"ev":[-0.010597994688925305,-0.012397852760412817,-0.16692440691806368]},{"counts":[41,13,10,8,12,11,10,14,12,14],"ev":[-0.009506678767290128,-0.013445227143211143,-0.1416790834914694]},{"counts":[3,2,3,2,0,1,0,1,0,2],"ev":[-0.013575313575313592,-0.009494209494209432,-0.2195804195804195]},{"counts":[9,4,1,3,0,2,0,4,1,1],"ev":[-0.011036451471234065,-0.012059225798356278,-0.2059107848673066]},{"counts":[10,3,2,1,3,1,2,0,2,5],"ev":[-0.014651955005403306,-0.008388863158978308,-0.21919477074649676]},{"counts":[8,1,0,0,1,2,2,4,0,0],"ev":[-0.004833309392132976,-0.017353779118485055,0.16883214824391293]},{"counts":[36,7,4,11,8,8,6,9,7,13],"ev":[-0.011005169558132615,-0.011966664076693834,-0.16216013184724967]},{"counts":[35,8,8,8,9,9,10,5,5,4],"ev":[-0.011878139134132371,-0.010976573703201105,-0.12890745811115978]}];
+const Q99 = [{"deck":1,"n":0,"p":0.0,"q99":-0.0101174828906,"pi":0.0,"atom":0.0},{"deck":1,"n":13,"p":0.25,"q99":-0.00542651640175,"pi":3.18054940633e-06,"atom":0.0},{"deck":1,"n":26,"p":0.5,"q99":-0.000308883145839,"pi":0.00849439888683,"atom":2.97589201038e-11},{"deck":1,"n":39,"p":0.75,"q99":0.0167573167573,"pi":0.125311877306,"atom":0.00148563223216},{"deck":1,"n":46,"p":0.884615384615,"q99":0.106111111111,"pi":0.431361808226,"atom":0.418505470928},{"deck":2,"n":0,"p":0.0,"q99":-0.0103890529983,"pi":0.0,"atom":0.0},{"deck":2,"n":26,"p":0.25,"q99":-0.00701711866708,"pi":0.0,"atom":0.0},{"deck":2,"n":52,"p":0.5,"q99":-0.00402427115145,"pi":0.00019,"atom":0.0},{"deck":2,"n":78,"p":0.75,"q99":0.0038145912059,"pi":0.03331,"atom":0.0},{"deck":2,"n":94,"p":0.903846153846,"q99":0.0352380952381,"pi":0.22152,"atom":0.02622},{"deck":4,"n":0,"p":0.0,"q99":-0.0105169474908,"pi":0.0,"atom":0.0},{"deck":4,"n":52,"p":0.25,"q99":-0.00810648080584,"pi":0.0,"atom":0.0},{"deck":4,"n":104,"p":0.5,"q99":-0.00619519948158,"pi":0.0,"atom":0.0},{"deck":4,"n":156,"p":0.75,"q99":-0.0019929506991,"pi":0.00282,"atom":0.0},{"deck":4,"n":187,"p":0.899038461538,"q99":0.00970512473995,"pi":0.07485,"atom":1e-05},{"deck":6,"n":0,"p":0.0,"q99":-0.0105584869548,"pi":0.0,"atom":0.0},{"deck":6,"n":78,"p":0.25,"q99":-0.00857203064562,"pi":0.0,"atom":0.0},{"deck":6,"n":156,"p":0.5,"q99":-0.0070720560496,"pi":0.0,"atom":0.0},{"deck":6,"n":234,"p":0.75,"q99":-0.00402882321988,"pi":0.00026,"atom":0.0},{"deck":6,"n":281,"p":0.900641025641,"q99":0.00375427693744,"pi":0.03277,"atom":0.0},{"deck":8,"n":0,"p":0.0,"q99":-0.0105790578425,"pi":0.0,"atom":0.0},{"deck":8,"n":104,"p":0.25,"q99":-0.00885029171149,"pi":0.0,"atom":0.0},{"deck":8,"n":208,"p":0.5,"q99":-0.00758228952232,"pi":0.0,"atom":0.0},{"deck":8,"n":312,"p":0.75,"q99":-0.0050272232227,"pi":2e-05,"atom":0.0},{"deck":8,"n":374,"p":0.899038461538,"q99":0.000826846380441,"pi":0.0144,"atom":0.0}];
+
+function readCounts() {
+  const out = [];
+  for (let v = 0; v < 10; v++) {
+    const el = document.getElementById("c" + v);
+    out.push(Math.max(0, Math.floor(Number(el.value) || 0)));
+  }
+  return out;
+}
+function writeCounts(counts) {
+  for (let v = 0; v < 10; v++) document.getElementById("c" + v).value = counts[v];
+}
+function fmt(x) { return (x >= 0 ? "+" : "") + (100 * x).toFixed(3) + "%"; }
+
+function nearestQ99(decks, remaining) {
+  const rows = Q99.filter(r => r.deck === decks);
+  if (!rows.length) return null;
+  let best = null, bestd = Infinity;
+  for (const r of rows) {
+    const d = Math.abs(r.n - remaining);
+    if (d < bestd) { bestd = d; best = r; }
+  }
+  return best;
+}
+
+function update() {
+  const decks = Number(document.getElementById("decks").value);
+  const counts = readCounts();
+  const remaining = counts.reduce((a, b) => a + b, 0);
+  const eb = document.getElementById("eb"), ep = document.getElementById("ep");
+  const et = document.getElementById("et"), best = document.getElementById("best");
+  const edge = document.getElementById("edge"), q99 = document.getElementById("q99");
+  const kelly = document.getElementById("kelly"), stake = document.getElementById("stake");
+  const note = document.getElementById("depthnote");
+  if (remaining < 6 || remaining > 52 * decks) {
+    for (const el of [eb, ep, et, best, edge, q99, kelly, stake]) el.textContent = "—";
+    note.textContent = "The composition must hold between 6 and " + (52 * decks) + " cards.";
+    return;
+  }
+  const ev = BaccaratEngine.computeEV(counts);
+  eb.textContent = fmt(ev[0]); ep.textContent = fmt(ev[1]); et.textContent = fmt(ev[2]);
+  const b = Math.max(ev[0], ev[1]);
+  best.textContent = fmt(b); edge.textContent = fmt(-b);
+  const k = BaccaratEngine.kellyForSide(ev, 1000, 0.5);
+  kelly.textContent = k.side ? k.f.toFixed(4) : "no bet";
+  stake.textContent = k.side ? k.stake.toFixed(2) : "0";
+  const row = nearestQ99(decks, remaining);
+  if (row) {
+    q99.textContent = fmt(row.q99);
+    note.textContent = "Nearest reported depth: n=" + row.n + " (" +
+      (100 * row.p).toFixed(2) + "% penetration); weighted π=" + fmt(row.pi) +
+      ", atom P(BEST=0)=" + fmt(row.atom) + ".";
+  } else {
+    q99.textContent = "—";
+    note.textContent = "No committed Q(0.99) row for " + decks + " deck(s).";
+  }
+}
+
+function selfTest() {
+  const status = document.getElementById("selftest");
+  let maxErr = 0;
+  const times = [];
+  for (let i = 0; i < FIXTURES.length; i++) {
+    const f = FIXTURES[i];
+    const t0 = performance.now();
+    const got = BaccaratEngine.computeEV(f.counts);
+    times.push(performance.now() - t0);
+    for (let k = 0; k < 3; k++) {
+      const err = Math.abs(got[k] - f.ev[k]);
+      if (err > maxErr) maxErr = err;
+      const cell = document.querySelector("." + ["jsb", "jsp", "jst"][k] + "[data-i='" + i + "']");
+      if (cell) cell.textContent = got[k].toFixed(9);
+    }
+    const ec = document.querySelector(".err[data-i='" + i + "']");
+    if (ec) ec.textContent = maxErr.toExponential(2);
+  }
+  times.sort((a, b) => a - b);
+  const p50 = times[Math.floor(times.length * 0.5)];
+  const p95 = times[Math.floor(times.length * 0.95)];
+  const ok = maxErr <= 1e-9 && p95 < 100;
+  status.className = "status " + (ok ? "ok" : "bad");
+  status.textContent = "Self-test: " + FIXTURES.length + " fixtures, max |JS−Python| = " +
+    maxErr.toExponential(2) + "; compute p50 " + p50.toFixed(2) + " ms, p95 " +
+    p95.toFixed(2) + " ms" + (ok ? " — pass" : " — FAIL");
+}
+
+document.getElementById("recompute").addEventListener("click", update);
+document.getElementById("reset").addEventListener("click", () => {
+  const decks = Number(document.getElementById("decks").value);
+  const counts = [16 * decks, ...Array(9).fill(4 * decks)];
+  writeCounts(counts);
+  update();
+});
+document.getElementById("zero").addEventListener("click", () => {
+  writeCounts(Array(10).fill(0));
+  update();
+});
+document.querySelectorAll("button.rm").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const v = Number(btn.dataset.v);
+    const counts = readCounts();
+    counts[v] = Math.max(0, counts[v] - 1);
+    writeCounts(counts);
+    update();
+  });
+});
+document.getElementById("decks").addEventListener("change", () => {
+  document.getElementById("reset").click();
+});
+document.querySelectorAll("input[type=number]").forEach(el => {
+  el.addEventListener("input", update);
+});
+selfTest();
+document.getElementById("reset").click();
+</script>
+</body>
+</html>

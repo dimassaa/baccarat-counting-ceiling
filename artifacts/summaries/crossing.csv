@@ -1,0 +1,16 @@
+deck,q,p_star,p_star_lo,p_star_hi,n_star,method,exists
+1,0.5,0.884615384615,0.75,0.884615384615,46,census_grid,true
+1,0.99,0.75,0.5,0.75,39,census_grid,true
+1,K,0.25,0,0.25,13,census_grid,true
+2,0.5,nan,nan,nan,-1,grid,false
+2,0.99,0.6796875,0.671875,0.6796875,71,bisection,true
+2,K,0.5,0.25,0.5,52,grid,true
+4,0.5,nan,nan,nan,-1,grid,false
+4,0.99,0.805889423077,0.796574519231,0.805889423077,168,bisection,true
+4,K,0.75,0.5,0.75,156,grid,true
+6,0.5,nan,nan,nan,-1,grid,false
+6,0.99,0.862980769231,0.853565705128,0.862980769231,269,bisection,true
+6,K,0.75,0.5,0.75,234,grid,true
+8,0.5,nan,nan,nan,-1,grid,false
+8,0.99,0.889723557692,0.880408653846,0.889723557692,370,bisection,true
+8,K,0.75,0.5,0.75,312,grid,true
