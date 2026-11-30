@@ -128,16 +128,27 @@ agree/disagree verdict; a disagreement is a result, not a failure.
 | uniform law | `{{UL_CELL}}` | Q(0.99) | `{{UL_Q}}` | `{{UL_Q_REF}}` | `{{UL_AGREE}}` |
 | hands penetration | `{{HP_CELL}}` | Q(0.99) | `{{HP_Q}}` | `{{HP_Q_REF}}` | `{{HP_AGREE}}` |
 
-## 10. Timings (reference machine)
+## 10. Timings (reference machine, 12 workers)
 
-| stage | single-core | wall (12 workers) |
-|---|---|---|
-| 1-deck census (2,446,770) | `{{T_CENSUS}}` | `{{T_CENSUS_WALL}}` |
-| d ≥ 2 MC (1,600,000) | `{{T_MC}}` | `{{T_MC_WALL}}` |
-| H2 bisection | `{{T_BISECT}}` | `{{T_BISECT_WALL}}` |
-| betting simulation | `{{T_BET}}` | `{{T_BET_WALL}}` |
-| figures, report, explorer | `{{T_FIG}}` | `{{T_FIG_WALL}}` |
-| total | `{{T_TOTAL}}` | `{{T_TOTAL_WALL}}` |
+Measured by the campaign driver; the same numbers are stored in
+`artifacts/manifest.json` under `stage_timings`. The kernel change that made
+this budget is a fixed-block, chunk-invariant batch contraction; it is
+bit-identical to the scalar reference within `1e-12`, and the sample size is
+unchanged at `M = 100,000` per `d ≥ 2` cell, so the power and MDE in §5 of the
+preregistration still apply (Wilson `π` half-width 0.075 pp, two-sample MDE
+0.152 pp; `Q(0.99)` MDE 0.35 pp at one deck, recomputed per cell).
+
+| stage | wall (12 workers) |
+|---|---|
+| validation gate | 3.4 s |
+| full-shoe EV | 0.9 s |
+| ceiling cells (5 exact census + 12 MC at `M = 100,000`) | 161.5 s |
+| H2 bisection | 29.9 s |
+| betting simulation | 287.6 s |
+| robustness checks | 97.3 s |
+| figures | 1.1 s |
+| report, explorer, manifest | 21.9 s |
+| total | 603.9 s (900 s cap, 296 s margin) |
 
 ## 11. Phase A smoke
 

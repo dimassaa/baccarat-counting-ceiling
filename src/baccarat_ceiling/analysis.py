@@ -250,6 +250,11 @@ def artifact_dirs(smoke: bool) -> tuple[Path, Path]:
     return ROOT / "artifacts", ROOT / REPORTS
 
 
+def _log(started: float, message: str) -> None:
+    """Print one progress line with elapsed seconds since the run started."""
+    print(f"[{time.perf_counter() - started:7.1f}s] {message}", flush=True)
+
+
 def _seed_key(decks: int, p: float):
     if p in PENETRATIONS:
         return (DECKS.index(decks), PENETRATIONS.index(p))
@@ -280,7 +285,7 @@ def write_full_shoe(out_dir: Path) -> list[dict]:
 
 
 def build_ceiling(
-    config: dict, out_dir: Path, workers: int
+    config: dict, out_dir: Path, workers: int, started: float | None = None
 ) -> tuple[list[dict], list[dict], dict, int]:
     summaries: list[dict] = []
     curves: list[dict] = []
@@ -310,6 +315,12 @@ def build_ceiling(
             bootstrap_B=config["bootstrap_B"],
         )
         timings[key] = time.perf_counter() - t0
+        if started is not None:
+            _log(
+                started,
+                f"cell d{decks} p={p:g} {mode} M={M or '-'} n={n} "
+                f"coverage={result.summary.coverage}: {timings[key]:.1f}s",
+            )
         summaries.append(asdict(result.summary))
         curves.append(curve_row(result))
         ties.append(tie_row(result))
@@ -479,6 +490,7 @@ def write_betting(config: dict, out_dir: Path, workers: int) -> list[dict]:
                 sim_seed=config["sim_seed"],
                 strategy_index=i,
                 initial_bankroll=config["initial_bankroll"],
+                workers=workers,
             )
         rows.append(result.row())
         terminal = sorted(result.terminal)
@@ -701,6 +713,7 @@ def write_manifest(
     out_dir: Path,
     reports_dir: Path,
     timings: dict,
+    stages: dict,
     chunk_count: int,
     command: str,
 ) -> dict:
@@ -746,6 +759,7 @@ def write_manifest(
         "commands": [command],
         "chunk_count": chunk_count,
         "cell_timings": timings,
+        "stage_timings": stages,
         "artifacts": artifacts,
         "smoke": config["smoke"],
         "full": not config["smoke"],
@@ -777,37 +791,80 @@ def run(
     reports_dir.mkdir(parents=True, exist_ok=True)
 
     started = time.perf_counter()
+    stages: dict[str, float] = {}
+
+    _log(started, "validation gate")
+    t0 = time.perf_counter()
     gate = run_gate()
     write_csv(out_dir / SUMMARIES / "validation_gate.csv", GATE_COLUMNS, report_rows(gate))
+    stages["validation_gate"] = time.perf_counter() - t0
     if not gate.passed:
         print("validation gate FAILED; no summaries written", file=sys.stderr)
         return 2
+    _log(started, "validation gate passed")
 
+    t0 = time.perf_counter()
     write_full_shoe(out_dir)
-    summaries, curves, timings, chunk_count = build_ceiling(config, out_dir, workers)
+    stages["full_shoe_ev"] = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
+    summaries, curves, timings, chunk_count = build_ceiling(config, out_dir, workers, started)
+    stages["ceiling"] = time.perf_counter() - t0
+    _log(started, f"ceiling done ({len(summaries)} cells)")
+
+    t0 = time.perf_counter()
     crossing = build_crossing(config, curves, out_dir, workers)
+    stages["crossing"] = time.perf_counter() - t0
+    _log(started, f"crossing done ({len(crossing)} rows)")
+
+    t0 = time.perf_counter()
     write_count_comparison(curves, out_dir)
+    stages["count_comparison"] = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
     write_betting(config, out_dir, workers)
+    stages["betting"] = time.perf_counter() - t0
+    _log(started, "betting simulation done")
+
+    t0 = time.perf_counter()
     write_kelly(out_dir)
+    stages["kelly"] = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
     write_robustness(config, curves, out_dir, workers)
+    stages["robustness"] = time.perf_counter() - t0
+    _log(started, "robustness checks done")
 
     from . import figures as figmod
     from . import report as reportmod
     from . import explorer_js
 
+    t0 = time.perf_counter()
     figmod.build_all(out_dir)
     write_expected(out_dir, summaries)
+    stages["figures"] = time.perf_counter() - t0
+    _log(started, "figures done")
+
     # The report reads the manifest's config digest and seed, so write a
     # provisional manifest first; the final one then also hashes the report and
     # the explorer. Only generated_utc/cell_timings differ between reruns.
     manifest_command = command or (
         f"python -m baccarat_ceiling.cli {'--smoke' if smoke else '--full'}"
     )
-    write_manifest(config, out_dir, reports_dir, timings, chunk_count, manifest_command)
+    write_manifest(
+        config, out_dir, reports_dir, timings, stages, chunk_count, manifest_command
+    )
+    t0 = time.perf_counter()
     reportmod.build(out_dir, reports_dir)
     explorer_js.build_explorer(out_dir, reports_dir)
-    write_manifest(config, out_dir, reports_dir, timings, chunk_count, manifest_command)
+    stages["report_explorer"] = time.perf_counter() - t0
+    _log(started, "report and explorer done")
+
+    write_manifest(
+        config, out_dir, reports_dir, timings, stages, chunk_count, manifest_command
+    )
     elapsed = time.perf_counter() - started
+    _log(started, "manifest written")
     print(
         f"{'smoke' if smoke else 'full'} run: {len(summaries)} cells, "
         f"{len(crossing)} crossings, {elapsed:.1f}s, out={out_dir}"

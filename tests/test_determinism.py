@@ -64,7 +64,7 @@ def test_artifacts_byte_identical_on_rerun(tmp_path):
 
     first = json.loads((snapshot / "manifest.json").read_text(encoding="utf-8"))
     second = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-    for key in ("generated_utc", "cell_timings"):
+    for key in ("generated_utc", "cell_timings", "stage_timings"):
         first.pop(key, None)
         second.pop(key, None)
     assert first == second

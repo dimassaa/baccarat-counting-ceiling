@@ -204,6 +204,90 @@ def _ways(C: np.ndarray, a: int, b: int) -> np.ndarray:
     return 2 * C[:, a] * C[:, b]
 
 
+# Rows are evaluated in fixed-size blocks, with the tail padded to a full block.
+# BLAS may choose a different summation path for a different row count, so a
+# variable-size batch would make one row's bits depend on how many other rows
+# share the call. A fixed block shape removes that dependence: ``ev_batch`` on
+# one row and on a million rows produce identical bits for the shared row, which
+# is what ``ev_batch_chunked``'s invariance test and worker-count determinism
+# rely on. Padding rows are copies of a real row and are discarded.
+_BLOCK = 1024
+
+
+def _bucket_tables(pt: int, bt: int, pay: np.ndarray, table: np.ndarray):
+    """Payoff lookups for one ``(player total, banker total)`` bucket.
+
+    ``G[r, s]`` is the payoff when the Banker draws ``r`` and then ``s``;
+    ``stand[r]`` is the payoff when the Banker stands on ``r`` while the player
+    draws; ``gstand[s]`` is the payoff when the player stands and the Banker
+    draws ``s``.
+    """
+    G = np.zeros((10, 10, 3), dtype=np.float64)
+    stand = np.zeros((10, 3), dtype=np.float64)
+    for r in range(10):
+        if table[bt, r]:
+            for s in range(10):
+                G[r, s, :] = pay[(pt + r) % 10, (bt + s) % 10, :]
+        else:
+            stand[r, :] = pay[(pt + r) % 10, bt, :]
+    # Columns are the contracted Banker-draw total for each first card r.
+    G2 = G.transpose(1, 0, 2).reshape(10, 30)
+    diag = np.array([G[r, r, :] for r in range(10)])
+    gstand = np.array([pay[pt, (bt + s) % 10, :] for s in range(10)])
+    return G2, stand, diag, gstand
+
+
+def _ev_block(C: np.ndarray, N: int, pay: np.ndarray, table: np.ndarray) -> np.ndarray:
+    """EV for one fixed-size block; see :func:`ev_batch`."""
+    M = C.shape[0]
+    acc = np.zeros((M, 3), dtype=np.float64)
+    inv_first = 1.0 / (N * (N - 1))
+    inv_second = 1.0 / ((N - 2) * (N - 3))
+    N4 = N - 4
+    N5 = N - 5
+    buckets: dict[tuple[int, int], tuple] = {}
+
+    for ip, (a, b) in enumerate(_PAIRS):
+        wp = _ways(C, a, b) * inv_first
+        if not np.any(wp):
+            continue
+        C2 = C - _MASKS[ip]
+        pt = (a + b) % 10
+
+        for jp, (c, d) in enumerate(_PAIRS):
+            wb = _ways(C2, c, d) * inv_second
+            w = wp * wb
+            if not np.any(w):
+                continue
+            C4 = C2 - _MASKS[jp]
+            bt = (c + d) % 10
+
+            if pt >= 8 or bt >= 8:
+                acc += w[:, None] * pay[pt, bt][None, :]
+                continue
+
+            key = (pt, bt)
+            tables = buckets.get(key)
+            if tables is None:
+                tables = _bucket_tables(pt, bt, pay, table)
+                buckets[key] = tables
+            G2, stand, diag, gstand = tables
+
+            if pt <= 5:
+                # The Banker-draw term is the quadratic form sum_{r,s}
+                # C4[r] C4[s] G[r,s]; contracting G over s first turns it into
+                # one row-wise dot product per composition.
+                contracted = (C4 @ G2).reshape(M, 10, 3)
+                quad = (C4[:, None, :] @ contracted)[:, 0, :]
+                acc += (w / N4)[:, None] * ((quad - C4 @ diag) / N5 + C4 @ stand)
+            elif bt <= 5:  # player stands on 6,7, Banker draws
+                acc += (w / N4)[:, None] * (C4 @ gstand)
+            else:
+                acc += w[:, None] * pay[pt, bt][None, :]
+
+    return acc
+
+
 def ev_batch(
     C,
     n_remaining: int | None = None,
@@ -231,83 +315,17 @@ def ev_batch(
 
     pay = _payoff_array(commission)
     table = _tableau_array(tableau)
-
-    draw_cache: dict[tuple[int, int, int], np.ndarray] = {}
-    stand_cache: dict[tuple[int, int], np.ndarray] = {}
-
-    def g_draw(pt: int, bt: int, r: int) -> np.ndarray:
-        key = (pt, bt, r)
-        g = draw_cache.get(key)
-        if g is None:
-            g = np.empty((10, 3), dtype=np.float64)
-            for s in range(10):
-                g[s, :] = pay[(pt + r) % 10, (bt + s) % 10, :]
-            draw_cache[key] = g
-        return g
-
-    def g_stand(pt: int, bt: int) -> np.ndarray:
-        key = (pt, bt)
-        g = stand_cache.get(key)
-        if g is None:
-            g = np.empty((10, 3), dtype=np.float64)
-            for s in range(10):
-                g[s, :] = pay[pt, (bt + s) % 10, :]
-            stand_cache[key] = g
-        return g
-
-    def contract(counts: np.ndarray, g: np.ndarray) -> np.ndarray:
-        # Explicit fixed-order sum instead of C4 @ g. A BLAS matmul may sum in a
-        # different order for a different number of rows, which would break the
-        # bitwise chunk-size invariance; ten elementwise adds cannot.
-        out = np.zeros((counts.shape[0], 3), dtype=np.float64)
-        for s in range(10):
-            out += counts[:, s, None] * g[s]
-        return out
-
-    acc = np.zeros((M, 3), dtype=np.float64)
-    inv_first = 1.0 / (N * (N - 1))
-    inv_second = 1.0 / ((N - 2) * (N - 3))
-    N4 = N - 4
-    N5 = N - 5
-
-    for ip, (a, b) in enumerate(_PAIRS):
-        wp = _ways(C, a, b) * inv_first
-        if not np.any(wp):
-            continue
-        C2 = C - _MASKS[ip]
-        pt = (a + b) % 10
-
-        for jp, (c, d) in enumerate(_PAIRS):
-            wb = _ways(C2, c, d) * inv_second
-            w = wp * wb
-            if not np.any(w):
-                continue
-            C4 = C2 - _MASKS[jp]
-            bt = (c + d) % 10
-
-            if pt >= 8 or bt >= 8:
-                acc += w[:, None] * pay[pt, bt][None, :]
-                continue
-
-            if pt <= 5:
-                for r in range(10):
-                    pr = C4[:, r] / N4
-                    if not np.any(pr):
-                        continue
-                    if table[bt, r]:
-                        g = g_draw(pt, bt, r)
-                        inner = (contract(C4, g) - g[r]) / N5
-                    else:
-                        inner = pay[(pt + r) % 10, bt][None, :]
-                    acc += (w * pr)[:, None] * inner
-            else:  # player stands on 6,7
-                if bt <= 5:
-                    g = g_stand(pt, bt)
-                    acc += w[:, None] * contract(C4, g) / N4
-                else:
-                    acc += w[:, None] * pay[pt, bt][None, :]
-
-    return acc
+    out = np.empty((M, 3), dtype=np.float64)
+    for start in range(0, M, _BLOCK):
+        stop = min(start + _BLOCK, M)
+        piece = C[start:stop]
+        if stop - start < _BLOCK:
+            padded = np.empty((_BLOCK, 10), dtype=np.int64)
+            padded[: stop - start] = piece
+            padded[stop - start :] = piece[0]
+            piece = padded
+        out[start:stop] = _ev_block(piece, N, pay, table)[: stop - start]
+    return out
 
 
 def ev_batch_chunked(

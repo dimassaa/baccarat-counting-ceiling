@@ -180,6 +180,49 @@ def _aggregate(strategy, terminals, ruined, cap_binds, hands, total_staked, tota
     )
 
 
+def _arm_block(args):
+    """Play one independent block of a cheap Banker arm.
+
+    Each block owns its seed key, so running blocks in any process and collecting
+    them in order reproduces the sequential result bitwise.
+    """
+    strategy, decks, hands, sim_seed, strategy_index, block, initial_bankroll = args
+    rng = np.random.default_rng(
+        np.random.SeedSequence(sim_seed, spawn_key=(strategy_index, block))
+    )
+    shoe = Shoe(decks, rng)
+    bankroll = initial_bankroll
+    stake = 1.0
+    cap_bind = None
+    total_staked = 0.0
+    total_profit = 0.0
+    played = 0
+    for hand in range(hands):
+        if shoe.remaining() < 6:
+            shoe.reshuffle()
+        outcome, _ = play_hand(shoe.draw)
+        if strategy == "flat_banker":
+            stake = 1.0
+        elif strategy == "proportional":
+            stake = min(100.0, max(1.0, 0.01 * bankroll))
+            stake = math.floor(stake * 100.0) / 100.0
+        if stake >= 100.0 - 1e-12 and cap_bind is None:
+            cap_bind = hand + 1
+        payoff = stake * BANKER_PAYOFF[outcome]
+        bankroll += payoff
+        total_staked += stake
+        total_profit += payoff
+        played += 1
+        if strategy == "martingale_banker":
+            if outcome == PLAYER:
+                stake = min(2.0 * stake, 100.0)
+            else:
+                stake = 1.0
+        if bankroll < 1.0:
+            return bankroll, True, cap_bind, played, total_staked, total_profit
+    return bankroll, False, cap_bind, played, total_staked, total_profit
+
+
 def simulate_arm(
     strategy: str,
     decks: int = 8,
@@ -188,51 +231,26 @@ def simulate_arm(
     sim_seed: int = 20261130,
     strategy_index: int = 0,
     initial_bankroll: float = 1000.0,
+    workers: int = 1,
 ) -> SimResult:
     """Simulate a non-oracle Banker arm on real shoe draws."""
     if strategy not in ("flat_banker", "martingale_banker", "proportional"):
         raise ValueError(f"not a cheap arm: {strategy}")
-    terminals, ruined, cap_binds = [], [], []
-    total_staked = 0.0
-    total_profit = 0.0
-    played = 0
-    for block in range(trials):
-        rng = np.random.default_rng(
-            np.random.SeedSequence(sim_seed, spawn_key=(strategy_index, block))
-        )
-        shoe = Shoe(decks, rng)
-        bankroll = initial_bankroll
-        stake = 1.0
-        cap_bind = None
-        for hand in range(hands):
-            if shoe.remaining() < 6:
-                shoe.reshuffle()
-            outcome, _ = play_hand(shoe.draw)
-            if strategy == "flat_banker":
-                stake = 1.0
-            elif strategy == "proportional":
-                stake = min(100.0, max(1.0, 0.01 * bankroll))
-                stake = math.floor(stake * 100.0) / 100.0
-            if stake >= 100.0 - 1e-12 and cap_bind is None:
-                cap_bind = hand + 1
-            payoff = stake * BANKER_PAYOFF[outcome]
-            bankroll += payoff
-            total_staked += stake
-            total_profit += payoff
-            played += 1
-            if strategy == "martingale_banker":
-                if outcome == PLAYER:
-                    stake = min(2.0 * stake, 100.0)
-                else:
-                    stake = 1.0
-            if bankroll < 1.0:
-                ruined.append(True)
-                break
-        else:
-            ruined.append(False)
-        terminals.append(bankroll)
-        if cap_bind is not None:
-            cap_binds.append(cap_bind)
+    tasks = [
+        (strategy, decks, hands, sim_seed, strategy_index, block, initial_bankroll)
+        for block in range(trials)
+    ]
+    if workers <= 1:
+        parts = [_arm_block(t) for t in tasks]
+    else:
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            parts = list(pool.map(_arm_block, tasks))
+    terminals = [p[0] for p in parts]
+    ruined = [p[1] for p in parts]
+    cap_binds = [p[2] for p in parts if p[2] is not None]
+    played = sum(p[3] for p in parts)
+    total_staked = sum(p[4] for p in parts)
+    total_profit = sum(p[5] for p in parts)
     return _aggregate(
         strategy, terminals, ruined, cap_binds, played, total_staked, total_profit
     )

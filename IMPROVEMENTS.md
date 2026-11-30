@@ -46,19 +46,21 @@ would change. None is silently dropped.
    wrong:* the illustration's ruin rate would change; the proposition is
    unaffected.
 9. **Oracle arm speed.** The scalar DP is about 18 ms per hand, not the 0.8 ms
-   the specification's budget assumes. The 100k-hand arm is parallelised over
-   its ten independent blocks; the full campaign is estimated under the 15-min
-   cap but with less headroom than the specification's 2.5×. *Cost if wrong:*
-   the campaign could exceed 15 min on a slower machine.
+   the specification's budget assumes. The 100k-hand arm dominates the 287 s
+   betting stage even though its ten independent blocks are parallelised. The
+   full campaign still fits the 900 s cap with margin, but this is the largest
+   remaining stage. *Cost if wrong:* a slower machine could push the campaign
+   toward the cap; reducing `oracle_hands` would change the illustration's
+   sample size and is deferred.
 
 ## Throughput
 
-10. **Batch kernel at 1.08 ms/composition.** The measured throughput is about
-    1.35× the specification's 0.80 ms budget (M = 2,000, one process). The
-    full campaign arithmetic still fits (roughly 650–800 s wall on 12 cores),
-    but the headroom is smaller. The scalar DP and the fixed-order contraction
-    are the likely places to optimise. *Cost if wrong:* the campaign could miss
-    the 15-min cap.
+10. **Batch kernel now 0.18 ms/composition.** The measured throughput is about
+    0.18 ms per composition on one core after the fixed-block contraction
+    rewrite (previously 1.1 ms, 1.35× the specification's 0.80 ms budget). The
+    remaining campaign cost is the exact one-deck census (2.45M rows) and the
+    scalar oracle DP, not the MC sample. *Cost if wrong:* the fixed block adds
+    padding work for tiny batches; it is tuned for the census and MC paths.
 
 ## Test and tooling hooks
 

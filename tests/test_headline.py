@@ -125,7 +125,9 @@ def test_oracle_max_carries_weight():
         weight = float(row["K_weight"])
         assert weight > 0.0
         assert np.isfinite(1.0 / weight)
-        if int(row["deck"]) >= 2:
+        if int(row["n_removed"]) == 0:
+            assert row["label"] == "exact census"
+        if int(row["deck"]) >= 2 and int(row["n_removed"]) > 0:
             assert "lower bound" in row["label"]
 
 
