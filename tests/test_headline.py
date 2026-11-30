@@ -131,24 +131,69 @@ def test_oracle_max_carries_weight():
             assert "lower bound" in row["label"]
 
 
+def test_committed_headline_final_values():
+    """Snapshot the two headline cells at the campaign's committed values.
+
+    The tolerance is explicit and tight enough to catch a change in the engine,
+    the weights, or the commission, and loose enough for the CSV's 12-significant
+    digit rendering. The 8-deck row is the primary sampled headline; the 1-deck
+    row is the exact census headline.
+    """
+    expected = {
+        (1, 46): {
+            "pi_positive": 0.431361808225742,
+            "atom_zero": 0.418505470928140,
+            "p99": 0.106111111111111,
+            "max_best": 0.666666666666667,
+            "max_best_weight": 2.947169047651789e-07,
+        },
+        (8, 374): {
+            "pi_positive": 0.014400000000000,
+            "atom_zero": 0.0,
+            "p99": 0.000826846380441,
+            "max_best": 0.021868907940795,
+            "max_best_weight": 6.558234762929919e-12,
+        },
+    }
+    for (deck, n), targets in expected.items():
+        row = _row(deck, n)
+        for column, target in targets.items():
+            assert float(row[column]) == pytest.approx(target, abs=1e-12), (
+                f"{deck}:{n} {column}"
+            )
+
+
+def test_h3_25pct_upper_bounds_are_negative():
+    """H3 stands only if every 25% cell's Q99 upper bound is below zero."""
+    cells = _cells()
+    rows = [r for r in cells if float(r["penetration_nominal"]) == 0.25]
+    assert len(rows) == 5
+    for row in rows:
+        assert float(row["p99_hi"]) < 0.0, f"deck {row['deck']} upper bound not negative"
+
+
 _NUMBER = re.compile(r"(\d+(?:\.\d+)?)\s*%|±\s*0\.(\d+)")
+_CORPUS_FLOAT = re.compile(r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?")
 
 
 def _missing_numbers(article: str, corpus: str) -> list[str]:
+    """Check percentage and ``±0.`` tokens against summary floats.
+
+    A summary stores the fraction (0.884615) while the article prints a
+    percentage (88.46%), and either side may round at its last digit. Compare
+    numerically at half a unit of the article's last printed fraction digit
+    instead of requiring a substring, so formatting choices cannot make a true
+    number look missing (or a false one look present).
+    """
+    values = [float(m.group(0)) for m in _CORPUS_FLOAT.finditer(corpus)]
     missing = []
     for match in _NUMBER.finditer(article):
         is_percent = match.group(1) is not None
         token = match.group(1) if is_percent else "0." + match.group(2)
-        candidates = [token]
-        if is_percent:
-            # A summary stores the fraction (0.884615), the article prints a
-            # percentage (88.46%). Check the fraction at the article's precision
-            # and at the summary's usual 12-significant-digit rendering.
-            places = len(token.split(".")[1]) if "." in token else 0
-            fraction = float(token) / 100.0
-            candidates.append(f"{fraction:.{places + 2}f}")
-            candidates.append(f"{fraction:.6f}")
-        if not any(candidate in corpus for candidate in candidates):
+        places = len(token.split(".")[1]) if "." in token else 0
+        target = float(token) / 100.0 if is_percent else float(token)
+        tolerance = 0.5 * 10.0 ** (-(places + 2 if is_percent else places))
+        if not any(abs(value - target) <= tolerance for value in values):
             missing.append(token)
     return missing
 
@@ -156,6 +201,7 @@ def _missing_numbers(article: str, corpus: str) -> list[str]:
 def test_article_number_checker_can_fail():
     assert _missing_numbers("An edge of 12.34% appears.", "nothing here") == ["12.34"]
     assert _missing_numbers("The interval is 0.43 ±0.05.", "0.43 and 0.05") == []
+    assert _missing_numbers("The interval is 0.43 ±0.06.", "0.43 and 0.05") == ["0.06"]
 
 
 def test_every_article_number_appears_in_a_summary():
