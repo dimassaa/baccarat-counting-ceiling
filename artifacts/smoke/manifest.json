@@ -172,11 +172,11 @@
   "config_digest": "e790bc4672172583b384206009f44f87fd676a7e5fe94ea07c47fc1a0e4cd418",
   "full": false,
   "generated_utc": "2026-11-29T21:48:18Z",
-  "git_commit": "9df0082ebc56af7264b0ed2f104f95e6e6932cf8",
+  "git_commit": "8d4d5d4fd6b8a2f19860386a919336322adf36ef",
   "master_seed": 20261129,
   "numpy_version": "2.5.5",
   "platform": "Linux-7.3.1-1-cachyos-x86_64-with-glibc2.44",
-  "prereg_sha": "69b3ab80cd09c7d7f11daaae1f58636ffc353035",
+  "prereg_sha": "8fabaedc14eb2e9ec181af454473d29106ae6e12",
   "python_version": "3.12.14",
   "schema_version": 1,
   "smoke": true

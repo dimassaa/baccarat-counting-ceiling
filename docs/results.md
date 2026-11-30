@@ -12,7 +12,7 @@ as evidence. Units are profit per unit staked unless stated otherwise.
 | master seed | `20261129` |
 | simulation seed | `20261130` |
 | config digest | `7dd1667eeaaafd8d21725d2bb798f06755297f960238cec1a870a8983d3ac71f` |
-| preregistration commit | `69b3ab80cd09c7d7f11daaae1f58636ffc353035` |
+| preregistration commit | `8fabaedc14eb2e9ec181af454473d29106ae6e12` |
 | code commit | `6331f5c72adf6194cf93d8bce94266a86724c82e` |
 | generated (UTC) | `2026-11-30T12:47:05Z` |
 | wall clock | 629.6 s (cap 900 s); 12 workers |
